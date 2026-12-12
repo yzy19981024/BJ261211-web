@@ -6,6 +6,8 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 
 async function api(url, opts = {}) {
+  // 管理列表必须绕过浏览器缓存，否则禁用/重置后表格可能仍显示旧数据。
+  opts = { cache: 'no-store', ...opts };
   const r = await fetch(url, opts);
   if (r.status === 401) {
     window.location.href = '/admin/login?next=' + encodeURIComponent('/admin');
@@ -50,6 +52,9 @@ $$('[data-admin-tab]').forEach(b => b.addEventListener('click', () => switchAdmi
 
 /* ---------------- 账号管理 ---------------- */
 let accountsCache = { users: [], admins: [] };
+let userPage = 1;
+let userPages = 1;
+let userTotal = 0;
 function accountName(kind, id) {
   const row = (accountsCache[kind] || []).find(x => Number(x.id) === Number(id));
   return row ? row.username : String(id);
@@ -64,19 +69,46 @@ function accountRows(rows, kind) {
       <td>${a.is_active ? '<span class="status-on">启用</span>' : '<span class="status-off">已禁用</span>'}</td>
       <td>${esc(a.created_at)}</td>
       <td>
-        <button class="small" onclick="saveAccount('${kind}',${a.id})">保存</button>
-        <button class="small ${a.is_active ? 'secondary' : ''}" onclick="toggleAccount('${kind}',${a.id},${a.is_active ? 'false' : 'true'})">${a.is_active ? '禁用' : '启用'}</button>
-        <button class="small secondary" onclick="resetAccountPassword('${kind}',${a.id})">重置为123456</button>
-        <button class="small danger" onclick="deleteAccount('${kind}',${a.id})">删除</button>
+        <button class="small" data-account-action="save" data-account-kind="${kind}" data-account-id="${a.id}">保存</button>
+        <button class="small ${a.is_active ? 'secondary' : ''}" data-account-action="toggle" data-account-kind="${kind}" data-account-id="${a.id}" data-account-active="${a.is_active ? 'false' : 'true'}">${a.is_active ? '禁用' : '启用'}</button>
+        <button class="small secondary" data-account-action="reset" data-account-kind="${kind}" data-account-id="${a.id}">重置为123456</button>
+        <button class="small danger" data-account-action="delete" data-account-kind="${kind}" data-account-id="${a.id}">删除</button>
       </td>
     </tr>`).join('');
 }
-async function loadAccounts() {
+function renderUserPager() {
+  const pager = $('#userPager');
+  if (!pager) return;
+  pager.innerHTML = `
+    <button type="button" data-page="1" ${userPage <= 1 ? 'disabled' : ''} title="第一页">«</button>
+    <button type="button" data-page="${userPage - 1}" ${userPage <= 1 ? 'disabled' : ''} title="上一页">‹</button>
+    <span class="page-indicator">${userPage} / ${userPages}</span>
+    <button type="button" data-page="${userPage + 1}" ${userPage >= userPages ? 'disabled' : ''} title="下一页">›</button>
+    <button type="button" data-page="${userPages}" ${userPage >= userPages ? 'disabled' : ''} title="最后一页">»</button>
+    <input id="userPageInput" type="number" min="1" max="${userPages}" value="${userPage}" aria-label="指定页码">
+    <button type="button" id="userGoBtn">跳转</button>
+    <span class="muted">共 ${userTotal} 个用户</span>`;
+}
+async function loadAccounts(page = userPage) {
   try {
-    const d = await api('/api/admin/accounts');
+    const q = ($('#userSearch')?.value || '').trim();
+    const status = $('#userStatus')?.value || 'all';
+    const query = new URLSearchParams({
+      user_page: String(page), user_page_size: '5', user_q: q,
+      user_status: status, _t: String(Date.now()),
+    });
+    const d = await api('/api/admin/accounts?' + query.toString());
     accountsCache = { users: d.users || [], admins: d.admins || [] };
-    $('#usersRows').innerHTML = accountRows(d.users, 'users');
-    $('#adminsRows').innerHTML = accountRows(d.admins, 'admins');
+    userPage = Number(d.user_page) || 1;
+    userPages = Number(d.user_pages) || 1;
+    userTotal = Number(d.user_total) || 0;
+    // 删除最后一页唯一账号后自动回到上一页。
+    if (!accountsCache.users.length && userTotal > 0 && userPage > 1) {
+      return loadAccounts(userPage - 1);
+    }
+    $('#usersRows').innerHTML = accountRows(d.users || [], 'users');
+    $('#adminsRows').innerHTML = accountRows(d.admins || [], 'admins');
+    renderUserPager();
   } catch (e) { toast(e.message, true); }
 }
 window.saveAccount = async (kind, id) => {
@@ -93,7 +125,7 @@ window.saveAccount = async (kind, id) => {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    await loadAccounts();
+    await loadAccounts(userPage);
     toast('账号已更新');
   } catch (e) { toast(e.message, true); }
 };
@@ -105,7 +137,7 @@ window.toggleAccount = async (kind, id, active) => {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ is_active: active }),
     });
-    await loadAccounts();
+    await loadAccounts(userPage);
     toast(active ? '账号已启用' : '账号已禁用');
   } catch (e) { toast(e.message, true); }
 };
@@ -117,7 +149,7 @@ window.resetAccountPassword = async (kind, id) => {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ password: '123456' }),
     });
-    await loadAccounts();
+    await loadAccounts(userPage);
     toast('密码已重置为 123456');
   } catch (e) { toast(e.message, true); }
 };
@@ -126,11 +158,50 @@ window.deleteAccount = async (kind, id) => {
   if (!confirm(`确定永久删除账号「${name}」？该操作不可撤销。`)) return;
   try {
     await api(`/api/admin/${kind}/${id}`, { method: 'DELETE' });
-    await loadAccounts();
+    await loadAccounts(userPage);
     toast('账号已删除');
   } catch (e) { toast(e.message, true); }
 };
-$('#refreshAccountsBtn').onclick = loadAccounts;
+// 账号表格在每次加载后重建，使用事件委托避免内联 onclick 受旧缓存/作用域影响。
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-account-action]');
+  if (!button) return;
+  event.preventDefault();
+  const kind = button.dataset.accountKind;
+  const id = Number(button.dataset.accountId);
+  const action = button.dataset.accountAction;
+  if (action === 'save') saveAccount(kind, id);
+  if (action === 'toggle') toggleAccount(kind, id, button.dataset.accountActive === 'true');
+  if (action === 'reset') resetAccountPassword(kind, id);
+  if (action === 'delete') deleteAccount(kind, id);
+});
+$('#userPager').addEventListener('click', event => {
+  const pageBtn = event.target.closest('button[data-page]');
+  if (pageBtn && !pageBtn.disabled) loadAccounts(Number(pageBtn.dataset.page));
+  const goBtn = event.target.closest('#userGoBtn');
+  if (goBtn) {
+    const input = $('#userPageInput');
+    const target = Math.max(1, Math.min(userPages, Number(input.value) || 1));
+    loadAccounts(target);
+  }
+});
+$('#userPager').addEventListener('keydown', event => {
+  if (event.target.id === 'userPageInput' && event.key === 'Enter') {
+    const target = Math.max(1, Math.min(userPages, Number(event.target.value) || 1));
+    loadAccounts(target);
+  }
+});
+$('#userSearchBtn').onclick = () => loadAccounts(1);
+$('#userSearch').addEventListener('keydown', event => {
+  if (event.key === 'Enter') loadAccounts(1);
+});
+$('#userStatus').addEventListener('change', () => loadAccounts(1));
+$('#userResetFilterBtn').onclick = () => {
+  $('#userSearch').value = '';
+  $('#userStatus').value = 'all';
+  loadAccounts(1);
+};
+$('#refreshAccountsBtn').onclick = () => loadAccounts(userPage);
 $('#addAdminForm').onsubmit = async event => {
   event.preventDefault();
   const username = $('#newAdminUsername').value.trim();

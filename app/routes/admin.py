@@ -1,7 +1,7 @@
 """管理员账号管理 API：用户与管理员列表、启停、重置密码、删除、修改账号。"""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 
 from app.auth import require_admin
@@ -42,8 +42,15 @@ def _handle(exc: Exception):
 
 
 @router.get("/accounts")
-def list_accounts():
-    return accounts.list_accounts()
+def list_accounts(
+    response: Response,
+    user_page: int = 1,
+    user_page_size: int = 5,
+    user_q: str = "",
+    user_status: str = "all",
+):
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    return accounts.list_accounts(user_page, user_page_size, user_q, user_status)
 
 
 @router.post("/users/{user_id}/active")

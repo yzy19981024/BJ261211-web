@@ -95,19 +95,55 @@ def _public_accounts(rows) -> list[dict]:
     return result
 
 
-def list_accounts() -> dict:
+def list_accounts(
+    user_page: int = 1,
+    user_page_size: int = 5,
+    user_q: str = "",
+    user_status: str = "all",
+) -> dict:
+    """管理员账号列表：普通用户服务端筛选/分页，管理员列表保持完整。"""
+    page_size = max(1, min(5, int(user_page_size or 5)))
+    page = max(1, int(user_page or 1))
+    keyword = (user_q or "").strip()
+    status_filter = (user_status or "all").strip().lower()
+    clauses = []
+    params = []
+    if keyword:
+        clauses.append("username ILIKE ?")
+        params.append(f"%{keyword}%")
+    if status_filter == "active":
+        clauses.append("is_active = TRUE")
+    elif status_filter == "inactive":
+        clauses.append("is_active = FALSE")
+    where_sql = ("WHERE " + " AND ".join(clauses)) if clauses else ""
     with connect() as db:
+        total_row = db.execute(
+            f"SELECT COUNT(*) AS total FROM users {where_sql}",
+            tuple(params),
+        ).fetchone()
+        total = int(total_row["total"] if total_row else 0)
+        pages = max(1, (total + page_size - 1) // page_size)
+        page = min(page, pages)
+        offset = (page - 1) * page_size
         users = db.execute(
-            "SELECT id, username, password_cipher, is_active, "
-            "to_char(created_at, 'YYYY-MM-DD HH24:MI:SS') AS created_at "
-            "FROM users ORDER BY id"
+            f"SELECT id, username, password_cipher, is_active, "
+            f"to_char(created_at, 'YYYY-MM-DD HH24:MI:SS') AS created_at "
+            f"FROM users {where_sql} ORDER BY id LIMIT ? OFFSET ?",
+            tuple(params + [page_size, offset]),
         ).fetchall()
         admins = db.execute(
             "SELECT id, username, password_cipher, is_active, "
             "to_char(created_at, 'YYYY-MM-DD HH24:MI:SS') AS created_at "
             "FROM admins ORDER BY id"
         ).fetchall()
-    return {"users": _public_accounts(users), "admins": _public_accounts(admins)}
+    return {
+        "users": _public_accounts(users),
+        "admins": _public_accounts(admins),
+        "user_total": total,
+        "user_page": page,
+        "user_pages": pages,
+        "user_page_size": page_size,
+    }
 
 
 def _target(db, table: str, account_id: int, label: str):
