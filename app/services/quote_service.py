@@ -29,6 +29,7 @@ def fuzzy_quotes(keyword, limit=10):
     """模糊查询货号/名称，每个货号只保留最新一条命中记录。
 
     命中范围仅限 product_code 和 product_name；结果按匹配优先级和报价时间排序。
+    PostgreSQL 使用 ILIKE 保持“英文不区分大小写”的原有规则。
     """
     keyword = (keyword or "").strip()
     if not keyword:
@@ -41,10 +42,10 @@ def fuzzy_quotes(keyword, limit=10):
             """WITH matched AS (
                    SELECT q.*, b.filename AS batch_filename,
                           CASE
-                            WHEN q.product_code = ? COLLATE NOCASE THEN 0
-                            WHEN q.product_code LIKE ? ESCAPE '\\' THEN 1
-                            WHEN q.product_code LIKE ? ESCAPE '\\' THEN 2
-                            WHEN q.product_name LIKE ? ESCAPE '\\' THEN 3
+                            WHEN lower(q.product_code) = lower(?) THEN 0
+                            WHEN q.product_code ILIKE ? ESCAPE '\\' THEN 1
+                            WHEN q.product_code ILIKE ? ESCAPE '\\' THEN 2
+                            WHEN q.product_name ILIKE ? ESCAPE '\\' THEN 3
                             ELSE 4
                           END AS match_rank,
                           ROW_NUMBER() OVER (
@@ -53,8 +54,8 @@ def fuzzy_quotes(keyword, limit=10):
                           ) AS rn
                    FROM quotes q
                    LEFT JOIN batches b ON b.id = q.batch_id
-                   WHERE q.product_code LIKE ? ESCAPE '\\'
-                      OR q.product_name LIKE ? ESCAPE '\\'
+                   WHERE q.product_code ILIKE ? ESCAPE '\\'
+                      OR q.product_name ILIKE ? ESCAPE '\\'
                )
                SELECT * FROM matched
                WHERE rn = 1

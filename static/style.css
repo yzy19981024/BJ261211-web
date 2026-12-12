@@ -77,3 +77,66 @@ header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:42px;b
 .quote-sheet-table input:focus{border-color:#2864d9;background:#fff}
 .quote-sheet-table .sheet-qty{min-width:60px;max-width:80px;text-align:center}
 .quote-sheet-table .sheet-total{min-width:90px;font-weight:600;color:#24364c}
+
+/* ---------------- 登录/注册/管理员登录 ---------------- */
+.auth-body{min-height:100vh}
+.auth-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.auth-card{width:min(420px,100%);background:#fffffff2;border-radius:16px;padding:30px 28px;box-shadow:0 16px 48px #1c355226;backdrop-filter:blur(4px)}
+.auth-card h1{font-size:24px;margin:0 0 8px}
+.auth-form{display:flex;flex-direction:column;gap:14px;margin:20px 0 14px}
+.auth-form label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#4a5b70}
+.auth-form input{width:100%}
+.auth-form button{padding:11px 15px;font-size:15px}
+.auth-links{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:6px}
+.form-error{background:#fdecec;color:#a61b1b;border:1px solid #f5c2c0;border-radius:8px;padding:10px 12px;font-size:13px;margin-top:12px}
+
+/* ---------------- 顶栏用户信息 ---------------- */
+.title-row{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.user-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;position:relative;z-index:3}
+.user-name{color:#dbe7f7;font-size:13px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.link-btn{display:inline-block;color:#fff;background:#ffffff24;border:1px solid #ffffff55;border-radius:7px;padding:6px 11px;font-size:13px;text-decoration:none}
+.link-btn:hover{background:#ffffff38}
+.admin-tag{font-size:13px;font-weight:400;background:#ffffff2b;border:1px solid #ffffff55;border-radius:6px;padding:3px 8px;vertical-align:middle}
+
+/* ---------------- 账号管理 ---------------- */
+.account-wrap{max-height:none;margin-bottom:18px}
+.account-table{min-width:720px}
+.account-table .status-on{color:#0d7a43;font-weight:600}
+.account-table .status-off{color:#b42318;font-weight:600}
+.disabled-row td{background:#fbf5f5}
+.account-table td .small{margin-right:5px}
+.add-admin-form{padding:12px;background:#f7f9fc;border-radius:8px}
+.add-admin-form input{min-width:180px;flex:0 1 220px}
+
+/* ---------------- 数据库列选择/批量 ---------------- */
+.column-picker{border:1px solid #dbe4ef;background:#f8fafc;border-radius:9px;padding:10px 14px;margin:12px 0}
+.column-picker summary{cursor:pointer;font-weight:600;color:#315f9d}
+.column-picker .check-grid{margin-top:8px}
+.column-picker .check{background:#fff;border:1px solid #e1e8f0;border-radius:7px;padding:6px 9px}
+.select-col{width:38px;text-align:center}
+.row-actions{white-space:nowrap}
+.badge{display:inline-block;font-size:11px;padding:2px 7px;border-radius:10px;background:#eef2f7;color:#5b6b80;margin-left:4px;vertical-align:middle}
+.badge.owner{background:#e3f5ea;color:#0d7a43}
+
+/* ---------------- 数据分析 ---------------- */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:16px 0}
+.stat-card{background:#f7f9fc;border:1px solid #e1e8f0;border-radius:10px;padding:14px 16px}
+.stat-card span{display:block;color:#637083;font-size:13px}
+.stat-card strong{display:block;font-size:26px;color:#1d3554;margin-top:6px}
+.analytics-toolbar{background:#f7f9fc;border-radius:8px;padding:10px 12px}
+.analytics-wrap{max-height:620px}
+.analytics-table{min-width:900px}
+.analytics-table .filter-row th{background:#eef3f9;top:39px;padding:6px 6px}
+.analytics-table .filter-row input,.analytics-table .filter-row select{width:100%;min-width:80px;padding:5px 7px;font-size:12px}
+.analytics-table .analytics-text{white-space:normal;overflow-wrap:anywhere;max-width:380px}
+.date-range{display:flex;align-items:center;gap:4px;min-width:210px}
+.date-range input{min-width:96px}
+.page-jump{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:#637083;margin-left:4px}
+.page-jump input{width:62px;padding:5px 6px;text-align:center}
+.page-jump button{margin:0;padding:5px 9px;font-size:12px}
+
+/* ---------------- 管理后台设置 ---------------- */
+#appHeader h1{color:var(--title-color,#fff);font-size:var(--title-size,23px);font-family:var(--title-font,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif)}
+.icon-preview{width:40px;height:40px;object-fit:contain;background:#fff;border:1px solid #dbe4ef;border-radius:7px;padding:3px}
+#settings .settings-section{border-top:1px solid #e5eaf0;padding:16px 0}
+#settings .media-list{margin-top:8px}

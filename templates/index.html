@@ -1,46 +1,60 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>一方报价管理系统 1.0.0</title><link rel="stylesheet" href="/static/style.css"></head>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一方报价管理系统</title>
+<link id="appIcon" rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/style.css">
+</head>
 <body>
 <div id="pageMedia" class="page-media" aria-hidden="true"></div>
-<header id="appHeader"><div id="headerMedia" class="header-media" aria-hidden="true"></div><div class="head-inner"><h1>一方报价管理系统</h1><nav>
-<button data-tab="search" class="active">报价查询</button><button data-tab="batches">Excel 上传管理</button><button data-tab="database">数据库管理</button>
-</nav><button id="settingsBtn" class="settings-btn" title="界面设置" aria-label="界面设置">⚙</button></div></header>
+<header id="appHeader">
+  <div id="headerMedia" class="header-media" aria-hidden="true"></div>
+  <div class="head-inner">
+    <div class="title-row">
+      <h1>一方报价管理系统</h1>
+      <div class="user-bar"><span class="user-name">{{ username }}</span><a class="link-btn" href="/logout">退出登录</a></div>
+    </div>
+    <nav>
+      <button data-tab="search" class="active">报价查询</button>
+      <button data-tab="batches">Excel 上传管理</button>
+    </nav>
+  </div>
+</header>
 <main>
-<section id="search" class="panel"><div class="section-head"><div><h2>报价查询</h2><p class="muted" id="searchHint">模糊查询：只搜索货号/名称，输入一个关键词，最多显示 10 个货号。</p></div></div>
-<div class="search-modes"><button type="button" class="mode active" data-search-mode="fuzzy">模糊查询（默认）</button><button type="button" class="mode" data-search-mode="exact">多货号精确</button></div>
-<textarea id="codes" placeholder="请输入一个关键词"></textarea><button id="searchBtn">查询报价</button><button id="quoteSheetBtn" class="secondary">报价单（<span id="quoteSheetCount">0</span>）</button>
-<div class="copy-settings"><div class="section-head"><b>一键复制字段设置</b><span class="muted">勾选字段并用 ↑/↓ 调整顺序；设置仅在本次运行期间有效</span></div><div id="copyFields" class="check-grid"></div></div>
-<div id="results"></div></section>
-<section id="batches" class="panel hidden"><h2>Excel 上传管理</h2><p class="muted">这里删除上传记录只会隐藏记录，不会删除数据库报价。需要永久删除报价，请前往“数据库管理”。</p>
-<div class="upload-row"><input type="file" id="excel" accept=".xlsx,.xlsm"><button id="uploadBtn">上传 Excel</button><a href="/api/database/template">下载标准导入模板</a></div><div id="uploadMsg" class="muted"></div><div id="batchesList"></div></section>
-<section id="database" class="panel hidden"><div class="section-head"><div><h2>数据库管理</h2><p class="muted">管理所有报价数据，包括隐藏上传记录对应的数据和手动新增数据。</p></div><div><button id="sourcesBtn" class="secondary">Excel 来源批次</button><button id="backupsBtn" class="secondary">数据库备份与恢复</button></div></div>
-<div class="toolbar"><input id="dbSearch" placeholder="搜索货号、名称或报价人"><select id="sourceFilter"><option value="">全部来源</option><option value="excel">Excel 导入</option><option value="manual">手动新增</option></select><button id="dbSearchBtn">查询</button><button id="newQuoteBtn" class="secondary">新增数据</button></div>
-<div class="toolbar export-toolbar"><label>导出范围</label><select id="exportScope"><option value="all">全部有效数据</option><option value="filtered">当前搜索/筛选结果</option><option value="batch">指定 Excel 上传批次</option><option value="selected">手动勾选记录</option></select><select id="exportBatch" class="hidden"></select><button id="exportBtn">导出 Excel</button></div>
-<div id="editForm" class="edit-form hidden"></div>
-<div class="toolbar bulk-toolbar"><span id="selectedCount" class="muted">已选择 0 条记录</span><button id="bulkDeleteBtn" class="danger" disabled>批量删除所选记录</button><span class="muted">可勾选多条记录后一次删除</span></div>
-<div class="table-wrap"><table><thead><tr><th><input type="checkbox" id="selectAll"></th><th>ID</th><th>货号</th><th>名称</th><th>原价</th><th>采购价</th><th>折扣</th><th>折扣系数</th><th>推荐折扣</th><th>推荐价格</th><th>货期</th><th>报价日期</th><th>来源</th><th>操作</th></tr></thead><tbody id="dbRows"></tbody></table></div><div id="dbInfo" class="muted"></div><div id="pagination" class="pagination"></div>
-</section>
+  <section id="search" class="panel">
+    <div class="section-head"><div><h2>报价查询</h2><p class="muted" id="searchHint">模糊查询：只搜索货号/名称，输入一个关键词，最多显示 10 个货号。</p></div></div>
+    <div class="search-modes"><button type="button" class="mode active" data-search-mode="fuzzy">模糊查询（默认）</button><button type="button" class="mode" data-search-mode="exact">多货号精确</button></div>
+    <textarea id="codes" placeholder="请输入一个关键词"></textarea>
+    <button id="searchBtn">查询报价</button>
+    <button id="quoteSheetBtn" class="secondary">报价单（<span id="quoteSheetCount">0</span>）</button>
+    <div class="copy-settings">
+      <div class="section-head"><b>一键复制字段设置</b><span class="muted">勾选字段并用 ↑/↓ 调整顺序；设置仅在本次运行期间有效</span></div>
+      <div id="copyFields" class="check-grid"></div>
+    </div>
+    <div id="results"></div>
+  </section>
+
+  <section id="batches" class="panel hidden">
+    <h2>Excel 上传管理</h2>
+    <p class="muted">可以上传 Excel 并查看所有批次。普通用户只能删除自己上传批次的数据，管理员可管理全部；删除前系统会自动备份数据库。</p>
+    <div class="upload-row">
+      <input type="file" id="excel" accept=".xlsx,.xlsm">
+      <button id="uploadBtn">上传 Excel</button>
+      <a href="/api/batches/template">下载标准导入模板</a>
+    </div>
+    <div id="uploadMsg" class="muted"></div>
+    <div id="batchesList"></div>
+  </section>
 </main>
+
 <div id="historyModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
   <div class="modal-card">
     <div class="section-head"><h2 id="historyTitle">历史报价</h2><button id="closeHistoryBtn" class="secondary">关闭</button></div>
     <div id="historyContent"></div>
   </div>
 </div>
-<div id="sourcesModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="sourcesTitle">
-  <div class="modal-card">
-    <div class="section-head"><h2 id="sourcesTitle">Excel 来源批次管理</h2><button id="closeSourcesBtn" class="secondary">关闭</button></div>
-    <p class="muted">包括已隐藏的上传记录。永久删除批次报价前，系统会先自动备份；来源信息保留。</p><div id="sourceList"></div>
-  </div>
-</div>
-<div id="backupsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="backupsTitle">
-  <div class="modal-card">
-    <div class="section-head"><h2 id="backupsTitle">数据库备份与恢复</h2><button id="closeBackupsBtn" class="secondary">关闭</button></div>
-    <p class="muted">恢复前系统会先自动备份当前数据库。恢复会将当前报价数据替换为所选备份时的数据。</p>
-    <div class="toolbar"><button id="backupBtn" class="secondary">立即备份数据库</button></div><div id="backupList"></div>
-  </div>
-</div>
+
 <div id="quoteSheetModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="quoteSheetTitle">
   <div class="modal-card quote-sheet-card">
     <div class="section-head"><h2 id="quoteSheetTitle">报价单</h2><div><button id="downloadQuoteSheetBtn">下载报价单</button><button id="closeQuoteSheetBtn" class="secondary">关闭</button></div></div>
@@ -48,33 +62,9 @@
     <p class="muted" id="quoteSheetHint"></p>
   </div>
 </div>
-<div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
-  <div class="modal-card settings-card">
-    <div class="section-head"><h2 id="settingsTitle">界面设置</h2><button id="closeSettingsBtn" class="secondary">关闭</button></div>
-    <p class="muted">设置保存在本机用户数据目录，只影响当前电脑。</p>
-    <section class="settings-section">
-      <h3>菜单栏背景</h3>
-      <p class="muted">图片：JPG/PNG/WebP/GIF，≤10MB；视频：MP4/WebM，≤30MB；建议比例 21:9；比例不符自动居中裁切。最多 3 个媒体。</p>
-      <div class="settings-row">
-        <label>颜色 <input type="color" data-setting-color="header" value="#172b45"></label>
-        <label>透明度 <input type="range" min="0" max="100" value="100" data-setting-opacity="header"></label>
-        <span class="muted" data-opacity-label="header">100%</span>
-      </div>
-      <div class="media-upload"><label class="upload-label">上传媒体<input type="file" data-upload-area="header" accept=".jpg,.jpeg,.png,.webp,.gif,.mp4,.webm"></label><span class="muted" data-media-count="header">0 / 3</span></div>
-      <div class="media-list" data-media-list="header"></div>
-    </section>
-    <section class="settings-section">
-      <h3>页面背景</h3>
-      <p class="muted">图片：JPG/PNG/WebP/GIF，≤10MB；视频：MP4/WebM，≤30MB；建议比例 16:9；比例不符自动居中裁切。最多 3 个媒体。</p>
-      <div class="settings-row">
-        <label>颜色 <input type="color" data-setting-color="page" value="#f3f6fa"></label>
-        <label>透明度 <input type="range" min="0" max="100" value="100" data-setting-opacity="page"></label>
-        <span class="muted" data-opacity-label="page">100%</span>
-      </div>
-      <div class="media-upload"><label class="upload-label">上传媒体<input type="file" data-upload-area="page" accept=".jpg,.jpeg,.png,.webp,.gif,.mp4,.webm"></label><span class="muted" data-media-count="page">0 / 3</span></div>
-      <div class="media-list" data-media-list="page"></div>
-    </section>
-    <div class="settings-actions"><button id="saveSettingsBtn">保存设置</button><button id="resetSettingsBtn" class="secondary">恢复默认</button><span id="settingsMsg" class="muted"></span></div>
-  </div>
-</div>
-<div id="toast" class="toast"></div><button id="backToTopBtn" class="back-to-top hidden" type="button" title="返回顶部" aria-label="返回顶部">↑</button><script src="/static/app.js"></script></body></html>
+
+<div id="toast" class="toast"></div>
+<button id="backToTopBtn" class="back-to-top hidden" type="button" title="返回顶部" aria-label="返回顶部">↑</button>
+<script src="/static/app.js"></script>
+</body>
+</html>

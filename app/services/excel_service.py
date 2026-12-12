@@ -75,11 +75,15 @@ def build_export(rows, export_scope="全部有效数据", db_uid=""):
     wb = Workbook()
     ws = wb.active
     ws.title = "报价数据"
-    headers = [title for _, title, _, _ in FIELDS] + ["导出时间", "系统记录标识"]
+    # 上传人/上传时间附加在原有业务字段之后，保证既有字段顺序、推荐折扣高亮列
+    # 和回导解析都不受影响；系统记录标识仍是最后一列并默认隐藏。
+    headers = [title for _, title, _, _ in FIELDS] + ["上传人", "上传时间", "导出时间", "系统记录标识"]
     ws.append(headers)
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     for r in rows:
         data = [r.get(key, "") for key, _, _, _ in FIELDS]
+        data.append(r.get("uploaded_by") or "")
+        data.append(r.get("uploaded_at") or "")
         data.append(now)
         data.append(r.get("source_key") or (f"{db_uid}:quote:{r.get('id')}" if db_uid and r.get("id") else ""))
         ws.append(data)
@@ -114,6 +118,7 @@ def build_export(rows, export_scope="全部有效数据", db_uid=""):
     guide.append(["价格规则", "采购价格缺失且折扣系数存在时，按原价×系数计算；采购价格和折扣系数同时存在时不自动覆盖原始值。"])
     guide.append(["折扣规则", "52折对应0.52；折扣系数列可直接填写0.52。采购价存在但折扣和系数缺失时，按采购价÷原价计算。"])
     guide.append(["推荐规则", "原系数≤0.52时推荐0.60；否则推荐原系数+0.05，最高1.00。推荐系数高于0.90时高亮。"])
+    guide.append(["上传人/上传时间", "导出时自动填写，用于追溯来源；重新导入时忽略该列，以上传批次的上传人和时间为准。"])
     guide.append([])
     guide.append(["字段名称", "是否必填", "建议格式", "说明"])
     for key, title, aliases, required in FIELDS:

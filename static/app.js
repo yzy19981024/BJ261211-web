@@ -1,7 +1,6 @@
 /*
- * 报价查询系统前端交互。
- * 主要功能入口：switchTab 页面切换；searchQuotes 搜索；copyQuote 复制；
- * loadDatabase 数据库列表；saveQuote 新增/修改；exportDatabase 导出。
+ * 普通用户前端交互：报价查询、一键复制、报价单、历史报价、Excel 上传管理。
+ * 数据库管理、账号管理和界面设置已移到独立管理员后台 /admin。
  * 修改 COPY_FIELDS_DEFAULT 可调整首次启动的默认复制字段顺序。
  */
 const $ = s => document.querySelector(s);
@@ -16,16 +15,15 @@ let copySelection = new Set(COPY_FIELDS_DEFAULT); // 只保存在当前页面内
 const COPY_FIELD_LABELS = Object.fromEntries(COPY_FIELDS);
 let copyFieldOrder = [...COPY_FIELDS_DEFAULT, ...COPY_FIELDS.map(([key])=>key).filter(key=>!COPY_FIELDS_DEFAULT.includes(key))]; // 当前运行期间的复制字段顺序，可用上移/下移调整。
 let currentQuotes = [];
-let currentTab = 'search';
-let dbItems = [];
 let searchMode = 'fuzzy';
-let dbPage = 0;
-let dbPages = 1;
-const DB_PAGE_SIZE = 20;
 const quoteSheet = new Map();
 
 async function api(url, opts={}) {
   const r = await fetch(url, opts);
+  if (r.status === 401) {
+    window.location.href = '/login?next=' + encodeURIComponent(window.location.pathname);
+    throw Error('登录已失效，请重新登录');
+  }
   if (!r.ok) { let d={}; try { d=await r.json(); } catch {} throw Error(d.detail || '请求失败'); }
   const type=r.headers.get('content-type')||'';
   return type.includes('application/json') ? r.json() : r.blob();
@@ -36,11 +34,9 @@ function toast(message, error=false) {
   clearTimeout(toast.timer); toast.timer=setTimeout(()=>el.className='toast',1800);
 }
 function switchTab(tab) {
-  currentTab=tab;
   $$('.panel').forEach(x=>x.classList.toggle('hidden',x.id!==tab));
   $$('[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));
   if(tab==='batches') loadBatches();
-  if(tab==='database'){ loadDatabase(); loadSources(); }
 }
 $$('[data-tab]').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
 
@@ -111,7 +107,7 @@ async function searchQuotes() {
       const q=x.quote;
       if(!q) return `<div class="item">货号 ${esc(x.requested_code)}：暂无报价</div>`;
       const high=Number(q.recommended_discount_factor)>0.9;
-      return `<article class="item quote-card"><div class="section-head"><div><h3>${esc(q.product_code)} ${q.product_name?`· ${esc(q.product_name)}`:''}</h3><span class="muted">${q.source_type==='manual'?'手动新增':'Excel 数据'} · ${esc(q.quote_date)}</span></div><div><button onclick="copyQuote(${q.id})">一键复制</button><button class="secondary" onclick="showHistory('${encodeURIComponent(q.product_code)}')">历史报价</button></div></div>
+      return `<article class="item quote-card"><div class="section-head"><div><h3>${esc(q.product_code)} ${q.product_name?`· ${esc(q.product_name)}`:''}</h3><span class="muted">${q.source_type==='manual'?'手动新增':'Excel 数据'} · ${esc(q.quote_date)}</span></div><div><button onclick="copyQuote(${q.id})">一键复制</button><button class="secondary" onclick="showHistory('${encodeURIComponent(q.product_code).replace(/'/g, '%27')}')">历史报价</button></div></div>
       <div class="copy-preview"><div class="copy-preview-label">复制预览</div><div class="copy-preview-text" data-copy-preview="${q.id}"></div></div>
       <div class="quote-sheet-controls"><button type="button" class="qty-btn" data-qty-action="plus" data-qty-code="${esc(q.product_code)}">+</button><input type="number" min="1" step="1" class="qty-input" data-qty-code="${esc(q.product_code)}" value="${quoteQuantity(q.product_code)}"><button type="button" class="qty-btn" data-qty-action="minus" data-qty-code="${esc(q.product_code)}">-</button></div>
       <div class="quote-grid"><div>原价/市场价<strong>${esc(q.market_price)}</strong></div><div>采购价格<strong>${esc(q.purchase_price)}</strong></div><div>折扣<strong>${esc(q.discount)}</strong></div><div>折扣系数<strong>${esc(q.discount_factor)}</strong></div><div>货期<strong>${esc(q.lead_time)}</strong></div><div>报价人<strong>${esc(q.salesperson)}</strong></div><div class="${high?'highlight':''}">推荐销售折扣<strong>${esc(q.recommended_discount)}</strong></div><div class="${high?'highlight':''}">推荐销售价格<strong>${esc(q.recommended_price)}</strong></div></div>
@@ -316,6 +312,7 @@ $('#historyModal').onclick = event => {
   if (event.target.id === 'historyModal') $('#historyModal').classList.add('hidden');
 };
 
+/* ---------------- Excel 上传管理 ---------------- */
 $('#uploadBtn').onclick=async()=>{
   const f=$('#excel').files[0];if(!f){toast('请先选择 Excel 文件',true);return;}
   const fd=new FormData();fd.append('file',f);
@@ -323,138 +320,31 @@ $('#uploadBtn').onclick=async()=>{
   catch(e){toast(e.message,true)}
 };
 async function loadBatches(){
-  try{const d=await api('/api/batches');$('#batchesList').innerHTML=d.map(b=>`<div class="item"><b>#${b.id} ${esc(b.filename)}</b><p class="muted">上传：${esc(b.uploaded_at)}｜当前报价：${b.actual_count} 条</p><button class="secondary" onclick="viewBatch(${b.id})">查看数据</button><button class="danger" onclick="hideBatch(${b.id})">删除上传记录（仅隐藏）</button><div id="batch-${b.id}"></div></div>`).join('')||'<p class="muted">暂无可见上传记录</p>';}
-  catch(e){toast(e.message,true)}
-}
-window.hideBatch=async id=>{if(!confirm('仅隐藏这条上传记录，不会删除其报价数据。是否继续？'))return;try{await api('/api/batches/'+id,{method:'DELETE'});loadBatches();toast('上传记录已隐藏')}catch(e){toast(e.message,true)}};
-window.viewBatch=async id=>{try{const d=await api('/api/batches/'+id+'/quotes');$('#batch-'+id).innerHTML=`<p class="muted">共 ${d.length} 条报价</p>`+d.slice(0,30).map(q=>`<p class="muted">${esc(q.product_code)}｜${esc(q.quote_date)}｜${esc(q.market_price)}｜${esc(q.raw_quote).slice(0,100)}</p>`).join('')}catch(e){toast(e.message,true)}};
-
-$('#dbSearchBtn').onclick=()=>{dbPage=0;loadDatabase(0);};
-$('#newQuoteBtn').onclick=()=>showQuoteForm();
-$('#backupBtn').onclick=async()=>{try{await api('/api/database/backup',{method:'POST'});loadBackups();toast('数据库备份成功')}catch(e){toast('备份失败：'+e.message,true)}};
-$('#selectAll').onchange = event => {
-  $$('[data-row-id]').forEach(checkbox => { checkbox.checked = event.target.checked; });
-  updateSelectionCount();
-};
-$('#dbRows').addEventListener('change', event => {
-  if (event.target.matches('[data-row-id]')) updateSelectionCount();
-});
-function selectedQuoteIds() {
-  return $$('[data-row-id]:checked').map(checkbox => Number(checkbox.dataset.rowId));
-}
-function updateSelectionCount() {
-  const count = selectedQuoteIds().length;
-  $('#selectedCount').textContent = `已选择 ${count} 条记录`;
-  $('#bulkDeleteBtn').disabled = count === 0;
-  $('#selectAll').checked = dbItems.length > 0 && count === dbItems.length;
-}
-$('#bulkDeleteBtn').onclick = async () => {
-  const ids = selectedQuoteIds();
-  if (!ids.length) { toast('请先勾选要删除的记录', true); return; }
-  if (!confirm(`确定永久删除所选的 ${ids.length} 条报价记录？`)) return;
-  try {
-    const result = await api('/api/database/quotes/bulk-delete', {
-      method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({ids})
-    });
-    await loadDatabase();
-    toast(`已删除 ${result.deleted} 条记录`);
-  } catch (error) { toast('批量删除失败：' + error.message, true); }
-};
-async function loadDatabase(page=dbPage){
   try{
-    page=Number.isFinite(Number(page))?Math.max(0,Math.floor(Number(page))):dbPage;
-    const q=$('#dbSearch').value,source=$('#sourceFilter').value;
-    const d=await api(`/api/database/quotes?q=${encodeURIComponent(q)}&source=${encodeURIComponent(source)}&limit=${DB_PAGE_SIZE}&offset=${page*DB_PAGE_SIZE}`);
-    const pages=Math.max(1,Math.ceil(d.total/DB_PAGE_SIZE));
-    if(page>=pages&&page>0){return loadDatabase(pages-1);}
-    dbPage=page;dbPages=pages;dbItems=d.items;
-    $('#dbRows').innerHTML=dbItems.map(r=>`<tr><td><input type="checkbox" data-row-id="${r.id}"></td><td>${r.id}</td><td>${esc(r.product_code)}</td><td>${esc(r.product_name)}</td><td>${esc(r.market_price)}</td><td>${esc(r.purchase_price)}</td><td>${esc(r.discount)}</td><td>${esc(r.discount_factor)}</td><td class="${Number(r.recommended_discount_factor)>0.9?'highlight':''}">${esc(r.recommended_discount)}</td><td class="${Number(r.recommended_discount_factor)>0.9?'highlight':''}">${esc(r.recommended_price)}</td><td>${esc(r.lead_time)}</td><td>${esc(r.quote_date)}</td><td>${r.source_type==='manual'?'手动':'Excel'}</td><td><button class="small secondary" onclick="editQuote(${r.id})">修改</button><button class="small danger" onclick="deleteQuote(${r.id})">删除</button></td></tr>`).join('')||'<tr><td colspan="14">暂无数据</td></tr>';
-    $('#dbInfo').textContent=`第 ${dbPage+1} / ${pages} 页；共 ${d.total} 条，当前显示 ${d.shown} 条。`;
-    renderPagination(pages);
-    $('#selectAll').checked = false;
-    updateSelectionCount();
+    const d=await api('/api/batches');
+    $('#batchesList').innerHTML=d.map(b=>{
+      const ownerBadge=b.is_owner?'<span class="badge owner">我上传的</span>':'<span class="badge">他人上传</span>';
+      const actions=b.can_delete
+        ? `<button class="secondary small" onclick="viewBatch(${b.id})">查看数据</button><button class="danger small" onclick="hideBatch(${b.id})">删除上传记录（仅隐藏）</button><button class="danger small" onclick="purgeBatch(${b.id},${b.actual_count})">永久删除本批次数据</button>`
+        : `<button class="secondary small" onclick="viewBatch(${b.id})">查看数据</button><span class="muted">仅上传人可删除</span>`;
+      return `<div class="item"><div class="section-head"><div><b>#${b.id} ${esc(b.filename)}</b> ${ownerBadge}<p class="muted">上传人：${esc(b.uploaded_by||'未知')}｜上传时间：${esc(b.uploaded_at||'')}｜当前报价：${b.actual_count} 条${b.data_purged_at?'｜数据已清空':''}</p></div><div>${actions}</div></div><div id="batch-${b.id}"></div></div>`;
+    }).join('')||'<p class="muted">暂无可见上传记录</p>';
   }catch(e){toast(e.message,true)}
 }
-function renderPagination(pages){
-  dbPages=pages;
-  const el=$('#pagination');if(!el)return;
-  const prev=dbPage<=0,next=dbPage>=pages-1;
-  el.innerHTML=`<button type="button" class="secondary" data-page-action="first" ${prev?'disabled':''} title="第一页" aria-label="第一页">«</button>
-    <button type="button" class="secondary" data-page-action="prev" ${prev?'disabled':''} title="上一页" aria-label="上一页">‹</button>
-    <span class="page-indicator">${dbPage+1} / ${pages}</span>
-    <button type="button" class="secondary" data-page-action="next" ${next?'disabled':''} title="下一页" aria-label="下一页">›</button>
-    <button type="button" class="secondary" data-page-action="last" ${next?'disabled':''} title="最后一页" aria-label="最后一页">»</button>`;
-}
-$('#pagination').addEventListener('click', event=>{
-  const btn=event.target.closest('[data-page-action]');
-  if(!btn||btn.disabled)return;
-  const action=btn.dataset.pageAction;
-  const target=action==='first'?0:action==='last'?dbPages-1:action==='prev'?dbPage-1:dbPage+1;
-  loadDatabase(target);
-});
-function showQuoteForm(row={}){
-  const isEdit=!!row.id;
-  const fields=[['product_code','货号'],['product_name','名称'],['market_price','原价/市场价'],['purchase_price','采购价格'],['discount','折扣（如52折）'],['discount_factor','折扣系数（如0.52）'],['lead_time','货期'],['salesperson','报价人'],['quote_date','报价日期'],['quote_time','报价时间'],['raw_quote','原始报价聊天记录文本']];
-  $('#editForm').classList.remove('hidden');
-  $('#editForm').innerHTML=`<div class="section-head"><h3>${isEdit?'修改报价数据':'新增报价数据'}</h3><button class="secondary" onclick="closeQuoteForm()">关闭</button></div><div class="form-grid">${fields.map(([k,l])=>`<label>${l}${k==='raw_quote'?`<textarea name="${k}">${esc(row[k]||'')}</textarea>`:`<input name="${k}" value="${esc(row[k]||'')}">`}</label>`).join('')}</div><p class="muted">采购价格或折扣系数缺失时，系统按规则补算；两者均有值时保留原始值，不自动覆盖。</p><button id="saveQuoteBtn">保存</button>`;
-  $('#saveQuoteBtn').onclick=async()=>{
-    const data={};fields.forEach(([k])=>data[k]=$(`#editForm [name="${k}"]`).value);
-    data.discount_factor=data.discount_factor===''?null:Number(data.discount_factor);
-    data.source_type=isEdit?(row.source_type||'manual'):'manual';data.batch_id=isEdit?row.batch_id:null;
-    try{await api(isEdit?`/api/database/quotes/${row.id}`:'/api/database/quotes',{method:isEdit?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});closeQuoteForm();loadDatabase();toast('保存成功')}catch(e){toast(e.message,true)}
-  };
-}
-window.closeQuoteForm=()=>{$('#editForm').classList.add('hidden');$('#editForm').innerHTML=''};
-window.editQuote=id=>{const row=dbItems.find(x=>x.id===id);if(row)showQuoteForm(row)};
-window.deleteQuote=async id=>{if(!confirm('确定删除这条报价记录？删除前会自动备份数据库。'))return;try{await api('/api/database/quotes/'+id,{method:'DELETE'});loadDatabase();toast('记录已删除')}catch(e){toast(e.message,true)}};
-
-async function loadSources(){
-  try{const d=await api('/api/batches/all-sources');
-    $('#sourceList').innerHTML=d.map(b=>`<div class="source-row"><div><b>#${b.id} ${esc(b.filename)}</b><div class="muted">${b.upload_visible?'上传记录可见':'上传记录已隐藏'}｜报价 ${b.actual_count} 条 ${b.data_purged_at?'｜数据已清空':''}</div></div><div>${b.upload_visible?'':`<button class="small secondary" onclick="restoreBatch(${b.id})">恢复上传记录</button>`}<button class="small danger" onclick="purgeBatch(${b.id},${b.actual_count})">永久删除该批次报价</button></div></div>`).join('')||'<p class="muted">暂无 Excel 来源</p>';
-    $('#exportBatch').innerHTML=d.map(b=>`<option value="${b.id}">#${b.id} ${esc(b.filename)}（${b.actual_count}条）</option>`).join('');
-  }catch(e){toast(e.message,true)}
-}
-window.restoreBatch=async id=>{try{await api(`/api/batches/${id}/restore`,{method:'POST'});loadSources();loadBatches();toast('已恢复上传记录')}catch(e){toast(e.message,true)}};
-window.purgeBatch=async(id,count)=>{if(!confirm(`即将永久删除该批次的 ${count} 条报价数据。系统会先自动备份，来源记录保留。确认继续？`))return;try{const d=await api(`/api/batches/${id}/data`,{method:'DELETE'});loadSources();loadDatabase();toast(`已删除 ${d.deleted_quotes} 条报价`)}catch(e){toast('删除失败：'+e.message,true)}};
-$('#exportScope').onchange=()=>$('#exportBatch').classList.toggle('hidden',$('#exportScope').value!=='batch');
-$('#exportBtn').onclick=()=>{
-  const scope=$('#exportScope').value;let url='/api/database/export?scope='+scope;
-  if(scope==='filtered')url+='&q='+encodeURIComponent($('#dbSearch').value)+'&source='+encodeURIComponent($('#sourceFilter').value);
-  if(scope==='batch'){
-    if(!$('#exportBatch').value){toast('请先选择导出批次',true);return;}
-    url+='&batch_id='+$('#exportBatch').value;
-  }
-  if(scope==='selected'){const ids=$$('[data-row-id]:checked').map(x=>x.dataset.rowId);if(!ids.length){toast('请先勾选要导出的数据',true);return;}url+='&ids='+ids.join(',');}
-  // 直接交给浏览器/Qt WebEngine 发起下载，避免 blob 在桌面版中不触发 downloadRequested。
-  const a=document.createElement('a');a.href=url;a.download='报价数据库导出.xlsx';document.body.appendChild(a);a.click();a.remove();
-  toast('已发起导出，请在保存对话框中选择保存位置');
-};
+window.hideBatch=async id=>{if(!confirm('仅隐藏这条上传记录，不会删除其报价数据。系统会先自动备份数据库。是否继续？'))return;try{const d=await api('/api/batches/'+id,{method:'DELETE'});loadBatches();toast('上传记录已隐藏，备份：'+(d.backup||'已完成'))}catch(e){toast(e.message,true)}};
+window.purgeBatch=async(id,count)=>{if(!confirm(`即将永久删除该批次的 ${count} 条报价数据。系统会先自动备份，来源记录保留。确认继续？`))return;try{const d=await api(`/api/batches/${id}/data`,{method:'DELETE'});loadBatches();toast(`已删除 ${d.deleted_quotes} 条报价`)}catch(e){toast('删除失败：'+e.message,true)}};
+window.viewBatch=async id=>{try{const d=await api('/api/batches/'+id+'/quotes');$('#batch-'+id).innerHTML=`<p class="muted">共 ${d.length} 条报价</p>`+d.slice(0,30).map(q=>`<p class="muted">${esc(q.product_code)}｜${esc(q.quote_date)}｜${esc(q.market_price)}｜${esc(q.raw_quote).slice(0,100)}</p>`).join('')}catch(e){toast(e.message,true)}};
 loadBatches();
 
-async function loadBackups(){
-  try{const d=await api('/api/database/backups');$('#backupList').innerHTML=d.map(b=>`<div class="source-row"><div><b>${esc(b.name)}</b><div class="muted">${esc(b.modified_at)}｜${(b.size/1024/1024).toFixed(2)} MB</div></div><div><button class="small danger" onclick="restoreBackup('${encodeURIComponent(b.name)}')">恢复此备份</button><button class="small danger" onclick="deleteBackup('${encodeURIComponent(b.name)}')">删除</button></div></div>`).join('')||'<p class="muted">暂无备份文件</p>';}catch(e){toast(e.message,true)}
-}
-window.restoreBackup=async encoded=>{const name=decodeURIComponent(encoded);if(!confirm(`确认恢复备份「${name}」？当前数据库会先自动备份，然后被该备份内容替换。`))return;try{await api('/api/database/restore/'+encodeURIComponent(name),{method:'POST'});await loadDatabase();await loadSources();toast('数据库恢复成功')}catch(e){toast('恢复失败：'+e.message,true)}};
-window.deleteBackup=async encoded=>{const name=decodeURIComponent(encoded);if(!confirm(`确定删除备份「${name}」？只删除备份文件，不影响当前数据库。`))return;try{await api('/api/database/backups/'+encodeURIComponent(name),{method:'DELETE'});loadBackups();toast('备份已删除')}catch(e){toast('删除失败：'+e.message,true)}};
-$('#sourcesBtn').onclick=async()=>{await loadSources();$('#sourcesModal').classList.remove('hidden');};
-$('#backupsBtn').onclick=async()=>{await loadBackups();$('#backupsModal').classList.remove('hidden');};
-$('#closeSourcesBtn').onclick=()=>$('#sourcesModal').classList.add('hidden');
-$('#closeBackupsBtn').onclick=()=>$('#backupsModal').classList.add('hidden');
-$('#sourcesModal').onclick=event=>{if(event.target.id==='sourcesModal')$('#sourcesModal').classList.add('hidden');};
-$('#backupsModal').onclick=event=>{if(event.target.id==='backupsModal')$('#backupsModal').classList.add('hidden');};
-
-/* ---------------- 界面设置与背景媒体 ---------------- */
+/* ---------------- 全局界面设置（只读应用） ---------------- */
 let uiSettings = null;
-let uiDraft = null;
+const TITLE_FONTS = {
+  system: '-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',
+  hei: '"PingFang SC","Microsoft YaHei",sans-serif',
+  song: '"Songti SC","SimSun",serif',
+  kai: '"Kaiti SC","KaiTi",serif',
+};
 
-function cloneSettings(value) { return JSON.parse(JSON.stringify(value)); }
-function formatBytes(n) {
-  n = Number(n) || 0;
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / 1024 / 1024).toFixed(2)} MB`;
-}
 function makeMediaNode(item, opacity) {
   const node = document.createElement(item.type === 'video' ? 'video' : 'img');
   node.className = 'bg-media-item';
@@ -500,157 +390,24 @@ function applyUiSettings(settings) {
   } else {
     pageMedia.style.background = colorWithAlpha(p.color, (Number(p.opacity) || 0) / 100);
   }
-  document.documentElement.style.setProperty('--page-bg-color', p.color);
+  const title = settings.title || {};
+  const root = document.documentElement;
+  root.style.setProperty('--title-color', title.color || '#ffffff');
+  root.style.setProperty('--title-size', `${Number(title.size) || 23}px`);
+  root.style.setProperty('--title-font', title.font_css || TITLE_FONTS[title.font] || TITLE_FONTS.system);
+  root.style.setProperty('--page-bg-color', p.color);
   document.body.style.background = 'transparent';
-}
-function renderSettings() {
-  if (!uiDraft) return;
-  ['header', 'page'].forEach(area => {
-    const cfg = uiDraft[area];
-    const color = $(`[data-setting-color="${area}"]`);
-    const opacity = $(`[data-setting-opacity="${area}"]`);
-    const label = $(`[data-opacity-label="${area}"]`);
-    if (color) { color.value = cfg.color; color.disabled = cfg.media.length > 0; }
-    if (opacity) { opacity.value = String(cfg.opacity); opacity.disabled = false; }
-    if (label) label.textContent = `${cfg.opacity}%`;
-    const count = $(`[data-media-count="${area}"]`);
-    if (count) count.textContent = `${cfg.media.length} / 3`;
-    const upload = $(`[data-upload-area="${area}"]`);
-    if (upload) {
-      upload.disabled = cfg.media.length >= 3;
-      const wrap = upload.closest('.upload-label');
-      if (wrap) wrap.classList.toggle('disabled', cfg.media.length >= 3);
-    }
-    const list = $(`[data-media-list="${area}"]`);
-    if (list) {
-      list.innerHTML = cfg.media.map(item => `
-        <div class="media-item ${item.id === cfg.active ? 'active' : ''}">
-          ${item.type === 'video'
-            ? `<video class="media-thumb" src="${esc(item.url)}" muted preload="metadata"></video>`
-            : `<img class="media-thumb" src="${esc(item.url)}" alt="">`}
-          <div class="media-meta"><span>${item.type === 'video' ? '视频' : '图片'} · ${formatBytes(item.size)}</span><span>${item.id === cfg.active ? '使用中' : ''}</span></div>
-          <div class="media-actions"><button class="small secondary" data-media-use="${item.id}" data-area="${area}">设为背景</button><button class="small danger" data-media-delete="${item.id}" data-area="${area}">删除</button></div>
-        </div>`).join('') || '<p class="muted">暂无媒体</p>';
-    }
-  });
+  const icon = document.getElementById('appIcon');
+  if (icon) icon.href = settings.icon_url || 'data:,';
 }
 async function loadUiSettings() {
   try {
     uiSettings = await api('/api/settings');
-    uiDraft = cloneSettings(uiSettings);
-    applyUiSettings(uiDraft);
+    applyUiSettings(uiSettings);
   } catch (e) {
-    toast('界面设置加载失败：' + e.message, true);
+    /* 背景设置加载失败不影响主功能。 */
   }
 }
-async function openSettings() {
-  try {
-    uiSettings = await api('/api/settings');
-    uiDraft = cloneSettings(uiSettings);
-    renderSettings();
-    applyUiSettings(uiDraft);
-    $('#settingsModal').classList.remove('hidden');
-  } catch (e) {
-    toast('界面设置加载失败：' + e.message, true);
-  }
-}
-function closeSettings() {
-  $('#settingsModal').classList.add('hidden');
-  if (uiSettings) {
-    uiDraft = cloneSettings(uiSettings);
-    applyUiSettings(uiDraft);
-  }
-}
-async function uploadUiMedia(area, input) {
-  const file = input.files && input.files[0];
-  if (!file) return;
-  const fd = new FormData();
-  fd.append('file', file);
-  try {
-    uiSettings = await api(`/api/settings/media/${area}`, { method: 'POST', body: fd });
-    uiDraft = cloneSettings(uiSettings);
-    renderSettings();
-    applyUiSettings(uiDraft);
-    toast('媒体已上传');
-  } catch (e) {
-    toast('上传失败：' + e.message, true);
-  } finally {
-    input.value = '';
-  }
-}
-async function deleteUiMedia(area, id) {
-  if (!confirm('确定删除这个媒体文件？')) return;
-  try {
-    uiSettings = await api(`/api/settings/media/${area}/${id}`, { method: 'DELETE' });
-    uiDraft = cloneSettings(uiSettings);
-    renderSettings();
-    applyUiSettings(uiDraft);
-    toast('媒体已删除');
-  } catch (e) {
-    toast('删除失败：' + e.message, true);
-  }
-}
-$('#settingsBtn').onclick = openSettings;
-$('#closeSettingsBtn').onclick = closeSettings;
-$('#settingsModal').onclick = event => {
-  if (event.target.id === 'settingsModal') closeSettings();
-};
-$$('[data-setting-color]').forEach(input => input.addEventListener('input', () => {
-  uiDraft[input.dataset.settingColor].color = input.value;
-  applyUiSettings(uiDraft);
-}));
-$$('[data-setting-opacity]').forEach(input => input.addEventListener('input', () => {
-  const area = input.dataset.settingOpacity;
-  uiDraft[area].opacity = Number(input.value) || 0;
-  $(`[data-opacity-label="${area}"]`).textContent = `${uiDraft[area].opacity}%`;
-  applyUiSettings(uiDraft);
-}));
-$$('[data-upload-area]').forEach(input => input.addEventListener('change', () => uploadUiMedia(input.dataset.uploadArea, input)));
-$('#settingsModal').addEventListener('click', event => {
-  const use = event.target.closest('[data-media-use]');
-  if (use) {
-    const area = use.dataset.area;
-    uiDraft[area].active = use.dataset.mediaUse;
-    renderSettings();
-    applyUiSettings(uiDraft);
-    return;
-  }
-  const del = event.target.closest('[data-media-delete]');
-  if (del) deleteUiMedia(del.dataset.area, del.dataset.mediaDelete);
-});
-$('#saveSettingsBtn').onclick = async () => {
-  try {
-    const payload = {};
-    ['header', 'page'].forEach(area => {
-      payload[area] = {
-        color: uiDraft[area].color,
-        opacity: uiDraft[area].opacity,
-        active: uiDraft[area].active,
-      };
-    });
-    uiSettings = await api('/api/settings', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    uiDraft = cloneSettings(uiSettings);
-    renderSettings();
-    applyUiSettings(uiDraft);
-    toast('界面设置已保存');
-  } catch (e) {
-    toast('保存失败：' + e.message, true);
-  }
-};
-$('#resetSettingsBtn').onclick = () => {
-  ['header', 'page'].forEach(area => {
-    uiDraft[area].color = area === 'header' ? '#172b45' : '#f3f6fa';
-    uiDraft[area].opacity = 100;
-    uiDraft[area].active = uiDraft[area].media[0] ? uiDraft[area].media[0].id : null;
-  });
-  renderSettings();
-  applyUiSettings(uiDraft);
-  $('#settingsMsg').textContent = '已恢复默认，点击“保存设置”生效';
-};
 loadUiSettings();
 
 const backToTopBtn = $('#backToTopBtn');

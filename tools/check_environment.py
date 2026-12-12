@@ -17,8 +17,9 @@ EXPECTED = {
     "pydantic": "2.14.4",
     "uvicorn": "0.56.0",
     "openpyxl": "3.1.5",
+    "psycopg": "3.3.10",
 }
-OPTIONAL_IMPORTS = {"python-multipart": "multipart", "jinja2": "jinja2"}
+OPTIONAL_IMPORTS = {"python-multipart": "multipart", "jinja2": "jinja2", "itsdangerous": "itsdangerous"}
 
 
 def run(command: list[str]) -> int:

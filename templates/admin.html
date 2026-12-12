@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>管理后台 · 一方报价管理系统</title>
+<link id="appIcon" rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="admin-body">
+<div id="pageMedia" class="page-media" aria-hidden="true"></div>
+<header id="appHeader">
+  <div id="headerMedia" class="header-media" aria-hidden="true"></div>
+  <div class="head-inner">
+    <div class="title-row">
+      <h1>一方报价管理系统 <span class="admin-tag">管理后台</span></h1>
+      <div class="user-bar"><span class="user-name">{{ admin.username }}</span><a class="link-btn" href="/" target="_blank" rel="noopener">打开前台</a><a class="link-btn" href="/admin/logout">退出登录</a></div>
+    </div>
+    <nav>
+      <button data-admin-tab="accounts" class="active">账号管理</button>
+      <button data-admin-tab="database">数据库管理</button>
+      <button data-admin-tab="analytics">数据分析</button>
+      <button data-admin-tab="settings">界面设置</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section id="accounts" class="panel">
+    <div class="section-head"><div><h2>账号管理</h2><p class="muted">管理普通用户和管理员账号。系统始终保留至少一个可用管理员。</p></div><button id="refreshAccountsBtn" class="secondary">刷新</button></div>
+    <h3>普通用户</h3>
+    <div class="table-wrap account-wrap"><table class="account-table"><thead><tr><th>ID</th><th>用户名</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead><tbody id="usersRows"></tbody></table></div>
+    <h3>管理员</h3>
+    <p class="muted">不能禁用或删除最后一个可用管理员；新增管理员需要单独的用户名和密码。</p>
+    <div class="table-wrap account-wrap"><table class="account-table"><thead><tr><th>ID</th><th>用户名</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead><tbody id="adminsRows"></tbody></table></div>
+    <form id="addAdminForm" class="toolbar add-admin-form">
+      <strong>新增管理员</strong>
+      <input id="newAdminUsername" placeholder="管理员用户名" autocomplete="off">
+      <input id="newAdminPassword" type="password" placeholder="密码（至少 6 位）" autocomplete="new-password">
+      <button type="submit">创建管理员</button>
+    </form>
+  </section>
+
+  <section id="database" class="panel hidden">
+    <div class="section-head"><div><h2>数据库管理</h2><p class="muted">管理所有报价数据，包括隐藏上传记录对应的数据和手动新增数据。</p></div><div><button id="sourcesBtn" class="secondary">Excel 来源批次</button><button id="backupsBtn" class="secondary">数据库备份与恢复</button></div></div>
+    <div class="toolbar">
+      <input id="dbSearch" placeholder="搜索货号、名称、报价人或上传人">
+      <select id="sourceFilter"><option value="">全部来源</option><option value="excel">Excel 导入</option><option value="manual">手动新增</option></select>
+      <button id="dbSearchBtn">查询</button>
+      <button id="newQuoteBtn" class="secondary">新增数据</button>
+    </div>
+    <details class="column-picker">
+      <summary>列显示设置</summary>
+      <p class="muted">勾选要显示的列；选择会保存在当前浏览器。上传人/上传时间可随时隐藏或显示。</p>
+      <div id="columnOptions" class="check-grid"></div>
+    </details>
+    <div class="toolbar export-toolbar">
+      <label>导出范围</label>
+      <select id="exportScope"><option value="all">全部有效数据</option><option value="filtered">当前搜索/筛选结果</option><option value="batch">指定 Excel 上传批次</option><option value="selected">手动勾选记录</option></select>
+      <select id="exportBatch" class="hidden"></select>
+      <button id="exportBtn">导出 Excel</button>
+    </div>
+    <div id="editForm" class="edit-form hidden"></div>
+    <div class="toolbar bulk-toolbar"><span id="selectedCount" class="muted">已选择 0 条记录</span><button id="bulkDeleteBtn" class="danger" disabled>批量删除所选记录</button><span class="muted">可勾选多条记录后一次删除</span></div>
+    <div class="table-wrap"><table id="dbTable"><thead><tr id="dbHeadRow"></tr></thead><tbody id="dbRows"></tbody></table></div>
+    <div id="dbInfo" class="muted"></div>
+    <div id="pagination" class="pagination"></div>
+  </section>
+
+  <section id="analytics" class="panel hidden">
+    <div class="section-head"><div><h2>数据分析</h2><p class="muted">基于查询日志汇总，按“查询内容 + 查询类型”分组；所有筛选、分组、分页和排序在服务端完成。</p></div><button id="anRefreshBtn" class="secondary">刷新</button></div>
+    <div class="stats-grid">
+      <div class="stat-card"><span>总查询次数</span><strong id="statTotal">0</strong></div>
+      <div class="stat-card"><span>查询人数</span><strong id="statUsers">0</strong></div>
+      <div class="stat-card"><span>无结果次数</span><strong id="statNoResult">0</strong></div>
+      <div class="stat-card"><span>无结果率</span><strong id="statRate">0%</strong></div>
+    </div>
+    <div class="toolbar analytics-toolbar">
+      <label>排序</label>
+      <select id="anSort"><option value="count_desc">查询次数降序</option><option value="count_asc">查询次数升序</option></select>
+      <button id="anApplyBtn">应用筛选</button>
+      <button id="anResetBtn" class="secondary">重置</button>
+      <button id="anExportBtn" class="secondary">导出当前筛选结果</button>
+    </div>
+    <div class="table-wrap analytics-wrap">
+      <table class="analytics-table">
+        <thead>
+          <tr><th>查询内容</th><th>类型</th><th>查询次数</th><th>有结果次数</th><th>无结果次数</th><th>最后查询时间</th><th>查询人数</th></tr>
+          <tr class="filter-row">
+            <th><input id="anQueryText" placeholder="包含文本"></th>
+            <th><select id="anType"><option value="">全部</option><option value="exact">精确</option><option value="fuzzy">模糊</option></select></th>
+            <th></th>
+            <th><select id="anHasResult"><option value="">全部</option><option value="true">有结果</option><option value="false">无结果</option></select></th>
+            <th></th>
+            <th><div class="date-range"><input type="date" id="anStart" title="查询时间起"><span>~</span><input type="date" id="anEnd" title="查询时间止"></div></th>
+            <th><input id="anQueriedBy" placeholder="查询人"></th>
+          </tr>
+        </thead>
+        <tbody id="anRows"></tbody>
+      </table>
+    </div>
+    <div id="anInfo" class="muted"></div>
+    <div id="anPagination" class="pagination"></div>
+  </section>
+
+  <section id="settings" class="panel hidden">
+    <h2>界面设置</h2>
+    <p class="muted">颜色、背景媒体、透明度、标题字体和图标为全局设置，保存后普通页面与登录页都会生效。媒体保存在服务器数据目录。</p>
+    <section class="settings-section">
+      <h3>系统标题</h3>
+      <p class="muted">标题颜色、字号和字体应用于顶栏系统名称。</p>
+      <div class="settings-row">
+        <label>颜色 <input type="color" data-title-color value="#ffffff"></label>
+        <label>字号 <input type="range" min="14" max="40" value="23" data-title-size> <span class="muted" data-title-size-label>23px</span></label>
+        <label>字体 <select data-title-font><option value="system">系统默认</option><option value="hei">黑体</option><option value="song">宋体</option><option value="kai">楷体</option></select></label>
+      </div>
+    </section>
+    <section class="settings-section">
+      <h3>软件图标</h3>
+      <p class="muted">用于浏览器标签页图标（favicon）；PNG/JPG/WebP/ICO，≤512KB。</p>
+      <div class="settings-row">
+        <img id="iconPreview" class="icon-preview hidden" alt="当前图标">
+        <span id="iconStatus" class="muted">未设置图标</span>
+        <label class="upload-label">上传图标<input type="file" id="iconFile" accept=".png,.jpg,.jpeg,.webp,.ico"></label>
+        <button id="deleteIconBtn" class="secondary" type="button">删除图标</button>
+        <span id="iconMsg" class="muted"></span>
+      </div>
+    </section>
+    <section class="settings-section">
+      <h3>菜单栏背景</h3>
+      <p class="muted">图片：JPG/PNG/WebP/GIF，≤10MB；视频：MP4/WebM，≤30MB；建议比例 21:9；比例不符自动居中裁切。最多 3 个媒体。</p>
+      <div class="settings-row">
+        <label>颜色 <input type="color" data-setting-color="header" value="#172b45"></label>
+        <label>透明度 <input type="range" min="0" max="100" value="100" data-setting-opacity="header"></label>
+        <span class="muted" data-opacity-label="header">100%</span>
+      </div>
+      <div class="media-upload"><label class="upload-label">上传媒体<input type="file" data-upload-area="header" accept=".jpg,.jpeg,.png,.webp,.gif,.mp4,.webm"></label><span class="muted" data-media-count="header">0 / 3</span></div>
+      <div class="media-list" data-media-list="header"></div>
+    </section>
+    <section class="settings-section">
+      <h3>页面背景</h3>
+      <p class="muted">图片：JPG/PNG/WebP/GIF，≤10MB；视频：MP4/WebM，≤30MB；建议比例 16:9；比例不符自动居中裁切。最多 3 个媒体。</p>
+      <div class="settings-row">
+        <label>颜色 <input type="color" data-setting-color="page" value="#f3f6fa"></label>
+        <label>透明度 <input type="range" min="0" max="100" value="100" data-setting-opacity="page"></label>
+        <span class="muted" data-opacity-label="page">100%</span>
+      </div>
+      <div class="media-upload"><label class="upload-label">上传媒体<input type="file" data-upload-area="page" accept=".jpg,.jpeg,.png,.webp,.gif,.mp4,.webm"></label><span class="muted" data-media-count="page">0 / 3</span></div>
+      <div class="media-list" data-media-list="page"></div>
+    </section>
+    <div class="settings-actions"><button id="saveSettingsBtn">保存设置</button><button id="resetSettingsBtn" class="secondary">恢复默认</button><span id="settingsMsg" class="muted"></span></div>
+  </section>
+</main>
+
+<div id="sourcesModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="sourcesTitle">
+  <div class="modal-card">
+    <div class="section-head"><h2 id="sourcesTitle">Excel 来源批次管理</h2><button id="closeSourcesBtn" class="secondary">关闭</button></div>
+    <p class="muted">包括已隐藏的上传记录。永久删除批次报价前，系统会先自动备份；来源信息保留。</p>
+    <div id="sourceList"></div>
+  </div>
+</div>
+<div id="backupsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="backupsTitle">
+  <div class="modal-card">
+    <div class="section-head"><h2 id="backupsTitle">数据库备份与恢复</h2><button id="closeBackupsBtn" class="secondary">关闭</button></div>
+    <p class="muted">使用 pg_dump/pg_restore 备份。恢复前系统会先自动备份当前数据库；恢复会将当前数据替换为所选备份时的数据。</p>
+    <div class="toolbar"><button id="backupBtn" class="secondary">立即备份数据库</button></div>
+    <div id="backupList"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+<button id="backToTopBtn" class="back-to-top hidden" type="button" title="返回顶部" aria-label="返回顶部">↑</button>
+<script src="/static/admin.js"></script>
+</body>
+</html>

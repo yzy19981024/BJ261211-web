@@ -6,13 +6,14 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from pydantic import BaseModel
 
+from app.auth import require_user_or_admin
 from app.config import DATA_DIR
 
 router = APIRouter(prefix="/api/quote-sheet", tags=["报价单"])
@@ -44,7 +45,7 @@ def _number(value):
 
 
 @router.post("/export")
-def export_sheet(payload: SheetPayload):
+def export_sheet(payload: SheetPayload, actor: dict = Depends(require_user_or_admin)):
     columns = payload.columns[:30]
     if not columns:
         raise HTTPException(400, "请先选择复制字段")
@@ -87,7 +88,7 @@ def export_sheet(payload: SheetPayload):
 
 
 @router.get("/download/{filename}")
-def download_sheet(filename: str):
+def download_sheet(filename: str, actor: dict = Depends(require_user_or_admin)):
     if Path(filename).name != filename or not filename.endswith(".xlsx"):
         raise HTTPException(400, "文件名无效")
     path = EXPORT_DIR / filename

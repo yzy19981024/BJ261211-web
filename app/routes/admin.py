@@ -1,0 +1,102 @@
+"""管理员账号管理 API：用户与管理员列表、启停、重置密码、删除。"""
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+
+from app.auth import require_admin
+from app.services import accounts
+
+router = APIRouter(
+    prefix="/api/admin",
+    tags=["账号管理"],
+    dependencies=[Depends(require_admin)],
+)
+
+
+class ActivePayload(BaseModel):
+    is_active: bool
+
+
+class PasswordPayload(BaseModel):
+    password: str
+
+
+class AccountPayload(BaseModel):
+    username: str
+    password: str
+
+
+def _handle(exc: Exception):
+    if isinstance(exc, LookupError):
+        raise HTTPException(404, str(exc))
+    if isinstance(exc, ValueError):
+        raise HTTPException(400, str(exc))
+    raise HTTPException(500, f"账号操作失败：{exc}")
+
+
+@router.get("/accounts")
+def list_accounts():
+    return accounts.list_accounts()
+
+
+@router.post("/users/{user_id}/active")
+def set_user_active(user_id: int, payload: ActivePayload):
+    try:
+        accounts.set_user_active(user_id, payload.is_active)
+    except Exception as exc:
+        _handle(exc)
+    return {"ok": True}
+
+
+@router.post("/users/{user_id}/password")
+def reset_user_password(user_id: int, payload: PasswordPayload):
+    try:
+        accounts.reset_user_password(user_id, payload.password)
+    except Exception as exc:
+        _handle(exc)
+    return {"ok": True}
+
+
+@router.delete("/users/{user_id}")
+def delete_user(user_id: int):
+    try:
+        accounts.delete_user(user_id)
+    except Exception as exc:
+        _handle(exc)
+    return {"ok": True}
+
+
+@router.post("/admins")
+def create_admin(payload: AccountPayload):
+    try:
+        return accounts.create_admin(payload.username, payload.password)
+    except Exception as exc:
+        _handle(exc)
+
+
+@router.post("/admins/{admin_id}/active")
+def set_admin_active(admin_id: int, payload: ActivePayload):
+    try:
+        accounts.set_admin_active(admin_id, payload.is_active)
+    except Exception as exc:
+        _handle(exc)
+    return {"ok": True}
+
+
+@router.post("/admins/{admin_id}/password")
+def reset_admin_password(admin_id: int, payload: PasswordPayload):
+    try:
+        accounts.reset_admin_password(admin_id, payload.password)
+    except Exception as exc:
+        _handle(exc)
+    return {"ok": True}
+
+
+@router.delete("/admins/{admin_id}")
+def delete_admin(admin_id: int):
+    try:
+        accounts.delete_admin(admin_id)
+    except Exception as exc:
+        _handle(exc)
+    return {"ok": True}

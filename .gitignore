@@ -17,3 +17,6 @@ dist/
 *.spec
 .DS_Store
 Thumbs.db
+
+# PostgreSQL 备份文件
+*.dump
