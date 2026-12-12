@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>管理后台 · 一方报价管理系统</title>
 <link id="appIcon" rel="icon" href="data:,">
-<link rel="stylesheet" href="/static/style.css?v=20261212-4">
+<link rel="stylesheet" href="/static/style.css?v=20261212-5">
 </head>
 <body class="admin-body">
 <div id="pageMedia" class="page-media" aria-hidden="true"></div>
@@ -74,6 +74,11 @@
     </div>
     <div id="editForm" class="edit-form hidden"></div>
     <div class="toolbar bulk-toolbar"><span id="selectedCount" class="muted">已选择 0 条记录</span><button id="bulkDeleteBtn" class="danger" disabled>批量删除所选记录</button><span class="muted">可勾选多条记录后一次删除</span></div>
+    <div class="toolbar danger-toolbar">
+      <button id="batchDeleteBtn" class="danger">按批次删除记录</button>
+      <button id="deleteAllBtn" class="danger">删除全部记录</button>
+      <span class="muted">删除前自动备份；批次来源记录保留</span>
+    </div>
     <div class="table-wrap"><table id="dbTable"><thead><tr id="dbHeadRow"></tr></thead><tbody id="dbRows"></tbody></table></div>
     <div id="dbInfo" class="muted"></div>
     <div id="pagination" class="pagination"></div>
@@ -164,6 +169,17 @@
   </section>
 </main>
 
+<div id="batchDeleteModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="batchDeleteTitle">
+  <div class="modal-card">
+    <div class="section-head"><h2 id="batchDeleteTitle">按批次删除记录</h2><button id="closeBatchDeleteBtn" class="secondary">关闭</button></div>
+    <p class="muted">选择 Excel 上传批次，永久删除该批次的全部报价记录；系统会先自动备份，批次来源记录保留。</p>
+    <div class="toolbar">
+      <select id="batchDeleteSelect"></select>
+      <button id="batchDeleteConfirm" class="danger">永久删除该批次报价</button>
+    </div>
+    <p id="batchDeleteMsg" class="muted"></p>
+  </div>
+</div>
 <div id="sourcesModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="sourcesTitle">
   <div class="modal-card">
     <div class="section-head"><h2 id="sourcesTitle">Excel 来源批次管理</h2><button id="closeSourcesBtn" class="secondary">关闭</button></div>
@@ -182,6 +198,6 @@
 
 <div id="toast" class="toast"></div>
 <button id="backToTopBtn" class="back-to-top hidden" type="button" title="返回顶部" aria-label="返回顶部">↑</button>
-<script src="/static/admin.js?v=20261212-4"></script>
+<script src="/static/admin.js?v=20261212-5"></script>
 </body>
 </html>

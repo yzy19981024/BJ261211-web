@@ -325,14 +325,13 @@ async function loadBatches(){
     $('#batchesList').innerHTML=d.map(b=>{
       const ownerBadge=b.is_owner?'<span class="badge owner">我上传的</span>':'<span class="badge">他人上传</span>';
       const actions=b.can_delete
-        ? `<button class="secondary small" onclick="viewBatch(${b.id})">查看数据</button><button class="danger small" onclick="hideBatch(${b.id})">删除上传记录（仅隐藏）</button><button class="danger small" onclick="purgeBatch(${b.id},${b.actual_count})">永久删除本批次数据</button>`
+        ? `<button class="secondary small" onclick="viewBatch(${b.id})">查看数据</button><button class="danger small" onclick="hideBatch(${b.id})">删除上传记录</button>`
         : `<button class="secondary small" onclick="viewBatch(${b.id})">查看数据</button><span class="muted">仅上传人可删除</span>`;
       return `<div class="item"><div class="section-head"><div><b>#${b.id} ${esc(b.filename)}</b> ${ownerBadge}<p class="muted">上传人：${esc(b.uploaded_by||'未知')}｜上传时间：${esc(b.uploaded_at||'')}｜当前报价：${b.actual_count} 条${b.data_purged_at?'｜数据已清空':''}</p></div><div>${actions}</div></div><div id="batch-${b.id}"></div></div>`;
     }).join('')||'<p class="muted">暂无可见上传记录</p>';
   }catch(e){toast(e.message,true)}
 }
 window.hideBatch=async id=>{if(!confirm('仅隐藏这条上传记录，不会删除其报价数据。系统会先自动备份数据库。是否继续？'))return;try{const d=await api('/api/batches/'+id,{method:'DELETE'});loadBatches();toast('上传记录已隐藏，备份：'+(d.backup||'已完成'))}catch(e){toast(e.message,true)}};
-window.purgeBatch=async(id,count)=>{if(!confirm(`即将永久删除该批次的 ${count} 条报价数据。系统会先自动备份，来源记录保留。确认继续？`))return;try{const d=await api(`/api/batches/${id}/data`,{method:'DELETE'});loadBatches();toast(`已删除 ${d.deleted_quotes} 条报价`)}catch(e){toast('删除失败：'+e.message,true)}};
 window.viewBatch=async id=>{try{const d=await api('/api/batches/'+id+'/quotes');$('#batch-'+id).innerHTML=`<p class="muted">共 ${d.length} 条报价</p>`+d.slice(0,30).map(q=>`<p class="muted">${esc(q.product_code)}｜${esc(q.quote_date)}｜${esc(q.market_price)}｜${esc(q.raw_quote).slice(0,100)}</p>`).join('')}catch(e){toast(e.message,true)}};
 loadBatches();
 

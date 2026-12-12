@@ -118,6 +118,42 @@ def update_quote(quote_id: int, data: QuoteData):
     return {'ok': True}
 
 
+@router.delete('/quotes/batch/{batch_id}')
+def delete_batch_quotes(batch_id: int):
+    """按批次永久删除该批次的报价记录，保留批次来源元数据。"""
+    with connect() as db:
+        batch = db.execute('SELECT id, filename FROM batches WHERE id=?', (batch_id,)).fetchone()
+    if not batch:
+        raise HTTPException(404, '批次不存在')
+    try:
+        backup = backup_database('before_batch_quotes_delete')
+    except Exception as exc:
+        raise HTTPException(500, f'备份失败，未删除：{exc}')
+    with connect() as db:
+        cur = db.execute('DELETE FROM quotes WHERE batch_id=?', (batch_id,))
+        db.execute(
+            'UPDATE batches SET row_count=0, data_purged_at=now() WHERE id=?',
+            (batch_id,),
+        )
+        deleted = cur.rowcount
+    return {'ok': True, 'deleted': deleted, 'batch_id': batch_id,
+            'filename': batch['filename'], 'backup': backup}
+
+
+@router.delete('/quotes/all')
+def delete_all_quotes():
+    """永久删除所有报价记录；先备份，批次来源元数据保留。"""
+    try:
+        backup = backup_database('before_all_quotes_delete')
+    except Exception as exc:
+        raise HTTPException(500, f'备份失败，未删除：{exc}')
+    with connect() as db:
+        cur = db.execute('DELETE FROM quotes')
+        db.execute('UPDATE batches SET row_count=0, data_purged_at=now()')
+        deleted = cur.rowcount
+    return {'ok': True, 'deleted': deleted, 'backup': backup}
+
+
 @router.delete('/quotes/{quote_id}')
 def remove_quote(quote_id: int):
     try:

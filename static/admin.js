@@ -376,6 +376,50 @@ $('#pagination').addEventListener('click', event => {
   loadDatabase(target);
 });
 
+/* ---------------- 按批次/全部删除报价记录 ---------------- */
+async function loadBatchDeleteOptions() {
+  const d = await api('/api/batches/all-sources');
+  const select = $('#batchDeleteSelect');
+  select.innerHTML = d.map(b => `<option value="${b.id}">#${b.id} ${esc(b.filename)}（${b.actual_count} 条报价）</option>`).join('');
+  select.disabled = !d.length;
+  $('#batchDeleteConfirm').disabled = !d.length;
+  $('#batchDeleteMsg').textContent = d.length ? '' : '暂无可删除的 Excel 上传批次';
+}
+$('#batchDeleteBtn').onclick = async () => {
+  try {
+    await loadBatchDeleteOptions();
+    $('#batchDeleteModal').classList.remove('hidden');
+  } catch (e) { toast(e.message, true); }
+};
+$('#closeBatchDeleteBtn').onclick = () => $('#batchDeleteModal').classList.add('hidden');
+$('#batchDeleteModal').onclick = event => {
+  if (event.target.id === 'batchDeleteModal') $('#batchDeleteModal').classList.add('hidden');
+};
+$('#batchDeleteConfirm').onclick = async () => {
+  const select = $('#batchDeleteSelect');
+  const batchId = select.value;
+  const label = select.options[select.selectedIndex]?.textContent || `#${batchId}`;
+  if (!batchId) { toast('请选择批次', true); return; }
+  if (!confirm(`即将永久删除「${label}」的全部报价记录。系统会先自动备份，来源批次保留。确认继续？`)) return;
+  try {
+    const d = await api(`/api/database/quotes/batch/${batchId}`, { method: 'DELETE' });
+    $('#batchDeleteModal').classList.add('hidden');
+    await loadDatabase(0);
+    await loadSources();
+    toast(`已删除该批次 ${d.deleted} 条报价记录`);
+  } catch (e) { toast('删除失败：' + e.message, true); }
+};
+$('#deleteAllBtn').onclick = async () => {
+  if (!confirm('即将永久删除数据库中的全部报价记录。系统会先自动备份，批次来源保留。是否继续？')) return;
+  if (!confirm('再次确认：删除全部报价记录？此操作不可恢复，只能通过备份恢复。')) return;
+  try {
+    const d = await api('/api/database/quotes/all', { method: 'DELETE' });
+    await loadDatabase(0);
+    await loadSources();
+    toast(`已删除全部 ${d.deleted} 条报价记录`);
+  } catch (e) { toast('删除失败：' + e.message, true); }
+};
+
 function showQuoteForm(row = {}) {
   const isEdit = !!row.id;
   const fields = [['product_code', '货号'], ['product_name', '名称'], ['market_price', '原价/市场价'], ['purchase_price', '采购价格'], ['discount', '折扣（如52折）'], ['discount_factor', '折扣系数（如0.52）'], ['lead_time', '货期'], ['salesperson', '报价人'], ['quote_date', '报价日期'], ['quote_time', '报价时间'], ['raw_quote', '原始报价聊天记录文本']];
