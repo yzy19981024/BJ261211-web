@@ -12,6 +12,15 @@ class PricingRulesTest(unittest.TestCase):
         self.assertEqual(d['recommended_discount_factor'],0.60)
         self.assertEqual(d['recommended_price'],'600')
 
+    def test_discount_conversion_examples(self):
+        # 5折=0.5、52折=0.52；9折=0.9、10折=1.0、1折=0.1。
+        for discount, expected in [
+            ('5折', 0.5), ('52折', 0.52), ('9折', 0.9),
+            ('10折', 1.0), ('1折', 0.1), ('5.5折', 0.55),
+        ]:
+            d = normalize_quote({'market_price': '1000', 'discount': discount, 'purchase_price': ''})
+            self.assertAlmostEqual(d['discount_factor'], expected, places=4, msg=discount)
+
     def test_purchase_to_discount(self):
         d=normalize_quote({'market_price':'1000','purchase_price':'550','discount':''})
         self.assertEqual(d['discount_factor'],0.55)

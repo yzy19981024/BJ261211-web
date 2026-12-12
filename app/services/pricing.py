@@ -17,13 +17,27 @@ def number(value):
 
 
 def factor(value):
-    """将折扣写法统一为系数：52折/52 -> 0.52，0.52 -> 0.52。"""
+    """将折扣写法统一为系数。
+
+    规则：
+    - 5折 -> 0.5，9折 -> 0.9，10折 -> 1.0；
+    - 52折 -> 0.52，95折 -> 0.95；
+    - 0.52/1.0 这类小于等于 1 的数值本身视为系数；
+    - 带“折”的 1折按 0.1 处理，避免与系数 1.0 混淆。
+    """
     try:
         if value is None or str(value).strip() == "":
             return None
-        raw = str(value).strip().replace("折", "")
-        parsed = float(raw)
-        return parsed / 100 if parsed > 1 else parsed
+        raw = str(value).strip()
+        has_zhe = "折" in raw
+        parsed = float(raw.replace("折", "").strip())
+        if has_zhe:
+            # 折扣写法：5折/9折/10折 -> 0.5/0.9/1.0；52折/95折 -> 0.52/0.95。
+            return parsed / 10 if parsed <= 10 else parsed / 100
+        # 无“折”时，<=1 视为已是系数；1-10 按十分制；>10 按百分制。
+        if parsed <= 1:
+            return parsed
+        return parsed / 10 if parsed <= 10 else parsed / 100
     except (TypeError, ValueError):
         return None
 
