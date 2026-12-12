@@ -54,10 +54,9 @@ header{position:relative;overflow:hidden;text-shadow:0 1px 2px #0005}
 .pagination button:disabled{opacity:.35;cursor:not-allowed}
 .pagination .page-indicator{min-width:64px;text-align:center;font-size:13px;color:#637083}
 
-/* 顶部固定、与内容左对齐、菜单/页面渐变过渡 */
+/* 顶部固定、与内容左对齐 */
 header{padding:18px 0;position:sticky;top:0;z-index:20;overflow:hidden}
 .head-inner{padding:0 18px;position:relative;z-index:2}
-header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:42px;background:linear-gradient(to bottom,transparent,var(--page-bg-color,#f3f6fa));pointer-events:none;z-index:1}
 .settings-btn{z-index:3}
 @media(max-width:700px){.head-inner{padding:0 10px}}
 
