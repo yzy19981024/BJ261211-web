@@ -1,0 +1,19 @@
+# 本地数据、备份和上传文件绝不进入 Git。
+data/quotes.db
+data/backups/
+data/uploads/
+data/exports/
+*.db
+*.db-wal
+*.db-shm
+.env
+*.sqlite
+*.sqlite3
+.venv/
+__pycache__/
+*.py[cod]
+build/
+dist/
+*.spec
+.DS_Store
+Thumbs.db
