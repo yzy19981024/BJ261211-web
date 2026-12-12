@@ -26,16 +26,16 @@
 
 <main>
   <section id="accounts" class="panel">
-    <div class="section-head"><div><h2>账号管理</h2><p class="muted">管理普通用户和管理员账号。系统始终保留至少一个可用管理员。</p></div><button id="refreshAccountsBtn" class="secondary">刷新</button></div>
+    <div class="section-head"><div><h2>账号管理</h2><p class="muted">管理普通用户和管理员账号。默认密码为 123456；密码仅管理员可见。系统始终保留至少一个可用管理员。</p></div><button id="refreshAccountsBtn" class="secondary">刷新</button></div>
     <h3>普通用户</h3>
-    <div class="table-wrap account-wrap"><table class="account-table"><thead><tr><th>ID</th><th>用户名</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead><tbody id="usersRows"></tbody></table></div>
+    <div class="table-wrap account-wrap"><table class="account-table"><thead><tr><th>ID</th><th>用户名</th><th>密码</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead><tbody id="usersRows"></tbody></table></div>
     <h3>管理员</h3>
-    <p class="muted">不能禁用或删除最后一个可用管理员；新增管理员需要单独的用户名和密码。</p>
-    <div class="table-wrap account-wrap"><table class="account-table"><thead><tr><th>ID</th><th>用户名</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead><tbody id="adminsRows"></tbody></table></div>
+    <p class="muted">不能禁用或删除最后一个可用管理员；新增管理员默认密码 123456。</p>
+    <div class="table-wrap account-wrap"><table class="account-table"><thead><tr><th>ID</th><th>用户名</th><th>密码</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead><tbody id="adminsRows"></tbody></table></div>
     <form id="addAdminForm" class="toolbar add-admin-form">
       <strong>新增管理员</strong>
       <input id="newAdminUsername" placeholder="管理员用户名" autocomplete="off">
-      <input id="newAdminPassword" type="password" placeholder="密码（至少 6 位）" autocomplete="new-password">
+      <input id="newAdminPassword" type="text" value="123456" placeholder="密码（默认 123456）" autocomplete="new-password">
       <button type="submit">创建管理员</button>
     </form>
   </section>

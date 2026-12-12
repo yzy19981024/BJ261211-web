@@ -100,7 +100,8 @@ header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:42px;b
 
 /* ---------------- 账号管理 ---------------- */
 .account-wrap{max-height:none;margin-bottom:18px}
-.account-table{min-width:720px}
+.account-table{min-width:980px}
+.account-input{min-width:120px;width:100%;padding:6px 8px;font-size:13px}
 .account-table .status-on{color:#0d7a43;font-weight:600}
 .account-table .status-off{color:#b42318;font-weight:600}
 .disabled-row td{background:#fbf5f5}

@@ -1,10 +1,11 @@
-"""管理员账号管理 API：用户与管理员列表、启停、重置密码、删除。"""
+"""管理员账号管理 API：用户与管理员列表、启停、重置密码、删除、修改账号。"""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from app.auth import require_admin
+from app.security import DEFAULT_PASSWORD
 from app.services import accounts
 
 router = APIRouter(
@@ -19,12 +20,17 @@ class ActivePayload(BaseModel):
 
 
 class PasswordPayload(BaseModel):
-    password: str
+    password: str = DEFAULT_PASSWORD
 
 
 class AccountPayload(BaseModel):
     username: str
-    password: str
+    password: str = DEFAULT_PASSWORD
+
+
+class AccountUpdatePayload(BaseModel):
+    username: str | None = None
+    password: str | None = None
 
 
 def _handle(exc: Exception):
@@ -56,6 +62,14 @@ def reset_user_password(user_id: int, payload: PasswordPayload):
     except Exception as exc:
         _handle(exc)
     return {"ok": True}
+
+
+@router.patch("/users/{user_id}")
+def update_user(user_id: int, payload: AccountUpdatePayload):
+    try:
+        return accounts.update_user(user_id, payload.username, payload.password)
+    except Exception as exc:
+        _handle(exc)
 
 
 @router.delete("/users/{user_id}")
@@ -91,6 +105,14 @@ def reset_admin_password(admin_id: int, payload: PasswordPayload):
     except Exception as exc:
         _handle(exc)
     return {"ok": True}
+
+
+@router.patch("/admins/{admin_id}")
+def update_admin(admin_id: int, payload: AccountUpdatePayload):
+    try:
+        return accounts.update_admin(admin_id, payload.username, payload.password)
+    except Exception as exc:
+        _handle(exc)
 
 
 @router.delete("/admins/{admin_id}")

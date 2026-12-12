@@ -99,6 +99,7 @@ sudo -u bj261211 .venv/bin/pip install -r requirements.txt
 ```ini
 DATABASE_URL=postgresql://quote_user:replace-with-strong-password@127.0.0.1:5432/bj261211
 SESSION_SECRET=replace-with-long-random-secret
+CREDENTIAL_KEY=replace-with-another-long-random-secret
 ADMIN_USERNAME=admin
 ADMIN_PASSWORD=replace-with-strong-admin-password
 QUOTE_LOOKUP_DATA_DIR=/var/lib/bj261211
@@ -124,6 +125,8 @@ sudo chmod 640 /etc/bj261211-web.env
 ### 说明
 
 - `SESSION_SECRET` 必须固定且足够长；更换会使所有登录会话失效。
+- `CREDENTIAL_KEY` 用于解密管理员后台显示的用户密码；必须固定并单独备份。
+  更换后旧账号密码仍可登录（哈希未变），但后台将无法显示旧密码，只能重置。
 - `ADMIN_USERNAME` / `ADMIN_PASSWORD` 只在 `admins` 表为空时创建首个管理员。
   首个管理员创建并确认可登录后，建议从 env 文件移除 `ADMIN_PASSWORD`，改用后台
   “账号管理”维护管理员。

@@ -338,6 +338,7 @@ loadBatches();
 
 /* ---------------- 全局界面设置（只读应用） ---------------- */
 let uiSettings = null;
+let uiSettingsSignature = '';
 const TITLE_FONTS = {
   system: '-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',
   hei: '"PingFang SC","Microsoft YaHei",sans-serif',
@@ -400,15 +401,23 @@ function applyUiSettings(settings) {
   const icon = document.getElementById('appIcon');
   if (icon) icon.href = settings.icon_url || 'data:,';
 }
-async function loadUiSettings() {
+async function refreshUiSettings(force = false) {
   try {
-    uiSettings = await api('/api/settings');
-    applyUiSettings(uiSettings);
+    const data = await api('/api/settings', { cache: 'no-store' });
+    const signature = JSON.stringify(data);
+    if (!force && signature === uiSettingsSignature) return;
+    uiSettingsSignature = signature;
+    uiSettings = data;
+    applyUiSettings(data);
   } catch (e) {
     /* 背景设置加载失败不影响主功能。 */
   }
 }
-loadUiSettings();
+refreshUiSettings(true);
+// 管理员保存设置后，已打开的普通用户页面在 8 秒内同步；切回标签页时立即刷新。
+setInterval(() => { if (!document.hidden) refreshUiSettings(); }, 8000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshUiSettings(); });
+window.addEventListener('focus', () => refreshUiSettings());
 
 const backToTopBtn = $('#backToTopBtn');
 if (backToTopBtn) {

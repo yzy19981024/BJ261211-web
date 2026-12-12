@@ -55,16 +55,18 @@ function accountName(kind, id) {
   return row ? row.username : String(id);
 }
 function accountRows(rows, kind) {
-  if (!rows.length) return `<tr><td colspan="5" class="muted">暂无账号</td></tr>`;
+  if (!rows.length) return `<tr><td colspan="6" class="muted">暂无账号</td></tr>`;
   return rows.map(a => `
     <tr class="${a.is_active ? '' : 'disabled-row'}">
       <td>${a.id}</td>
-      <td>${esc(a.username)}</td>
+      <td><input id="acc-user-${kind}-${a.id}" class="account-input" value="${esc(a.username)}" autocomplete="off"></td>
+      <td><input id="acc-pass-${kind}-${a.id}" class="account-input" value="${esc(a.password || '')}" placeholder="${a.password ? '' : '未记录，请重置'}" autocomplete="off"></td>
       <td>${a.is_active ? '<span class="status-on">启用</span>' : '<span class="status-off">已禁用</span>'}</td>
       <td>${esc(a.created_at)}</td>
       <td>
+        <button class="small" onclick="saveAccount('${kind}',${a.id})">保存</button>
         <button class="small ${a.is_active ? 'secondary' : ''}" onclick="toggleAccount('${kind}',${a.id},${a.is_active ? 'false' : 'true'})">${a.is_active ? '禁用' : '启用'}</button>
-        <button class="small secondary" onclick="resetAccountPassword('${kind}',${a.id})">重置密码</button>
+        <button class="small secondary" onclick="resetAccountPassword('${kind}',${a.id})">重置为123456</button>
         <button class="small danger" onclick="deleteAccount('${kind}',${a.id})">删除</button>
       </td>
     </tr>`).join('');
@@ -77,6 +79,24 @@ async function loadAccounts() {
     $('#adminsRows').innerHTML = accountRows(d.admins, 'admins');
   } catch (e) { toast(e.message, true); }
 }
+window.saveAccount = async (kind, id) => {
+  const row = (accountsCache[kind] || []).find(x => Number(x.id) === Number(id));
+  if (!row) return;
+  const username = $(`#acc-user-${kind}-${id}`).value.trim();
+  const password = $(`#acc-pass-${kind}-${id}`).value;
+  const payload = {};
+  if (username !== row.username) payload.username = username;
+  if (password && password !== (row.password || '')) payload.password = password;
+  if (!Object.keys(payload).length) { toast('没有需要保存的修改'); return; }
+  try {
+    await api(`/api/admin/${kind}/${id}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    await loadAccounts();
+    toast('账号已更新');
+  } catch (e) { toast(e.message, true); }
+};
 window.toggleAccount = async (kind, id, active) => {
   const label = kind === 'users' ? '用户' : '管理员';
   if (!active && !confirm(`确定禁用该${label}？禁用后其现有会话立即失效。`)) return;
@@ -91,15 +111,14 @@ window.toggleAccount = async (kind, id, active) => {
 };
 window.resetAccountPassword = async (kind, id) => {
   const name = accountName(kind, id);
-  const password = prompt(`为「${name}」设置新密码（至少 6 位）：`);
-  if (password === null) return;
-  if (password.length < 6) { toast('密码至少 6 位', true); return; }
+  if (!confirm(`确定把「${name}」的密码重置为 123456？`)) return;
   try {
     await api(`/api/admin/${kind}/${id}/password`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password }),
+      body: JSON.stringify({ password: '123456' }),
     });
-    toast('密码已重置');
+    await loadAccounts();
+    toast('密码已重置为 123456');
   } catch (e) { toast(e.message, true); }
 };
 window.deleteAccount = async (kind, id) => {

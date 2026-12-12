@@ -19,7 +19,7 @@ EXPECTED = {
     "openpyxl": "3.1.5",
     "psycopg": "3.3.10",
 }
-OPTIONAL_IMPORTS = {"python-multipart": "multipart", "jinja2": "jinja2", "itsdangerous": "itsdangerous"}
+OPTIONAL_IMPORTS = {"python-multipart": "multipart", "jinja2": "jinja2", "itsdangerous": "itsdangerous", "cryptography": "cryptography"}
 
 
 def run(command: list[str]) -> int:

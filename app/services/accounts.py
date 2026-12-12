@@ -1,14 +1,23 @@
 """普通用户与管理员账号的数据库操作。
 
-账号表分开存放（users / admins），密码只保存 scrypt 哈希。
-管理员启用/禁用/删除时校验“至少保留一个可用管理员”，避免把后台锁死。
+账号表分开存放（users / admins）。登录使用 scrypt 哈希；另存一份 Fernet
+加密密码，仅管理员后台解密展示/修改。管理员启用/禁用/删除时校验“至少保留
+一个可用管理员”，避免把后台锁死。
 """
 from __future__ import annotations
 
 import psycopg
 
 from app.database import connect
-from app.security import hash_password, validate_password, validate_username, verify_password
+from app.security import (
+    DEFAULT_PASSWORD,
+    decrypt_password,
+    encrypt_password,
+    hash_password,
+    validate_password,
+    validate_username,
+    verify_password,
+)
 
 
 def _find_by_username(db, table: str, username: str):
@@ -52,9 +61,9 @@ def create_user(username: str, password: str) -> dict:
     try:
         with connect() as db:
             row = db.execute(
-                "INSERT INTO users(username, password_hash, is_active) "
-                "VALUES(?, ?, TRUE) RETURNING id, username",
-                (username, hash_password(password)),
+                "INSERT INTO users(username, password_hash, password_cipher, is_active) "
+                "VALUES(?, ?, ?, TRUE) RETURNING id, username",
+                (username, hash_password(password), encrypt_password(password)),
             ).fetchone()
             return row
     except psycopg.errors.UniqueViolation as exc:
@@ -67,28 +76,38 @@ def create_admin(username: str, password: str) -> dict:
     try:
         with connect() as db:
             row = db.execute(
-                "INSERT INTO admins(username, password_hash, is_active) "
-                "VALUES(?, ?, TRUE) RETURNING id, username",
-                (username, hash_password(password)),
+                "INSERT INTO admins(username, password_hash, password_cipher, is_active) "
+                "VALUES(?, ?, ?, TRUE) RETURNING id, username",
+                (username, hash_password(password), encrypt_password(password)),
             ).fetchone()
             return row
     except psycopg.errors.UniqueViolation as exc:
         raise ValueError("该管理员用户名已存在") from exc
 
 
+def _public_accounts(rows) -> list[dict]:
+    """把数据库行转换为管理员可见账号，密码字段解密后返回。"""
+    result = []
+    for row in rows:
+        item = dict(row)
+        item["password"] = decrypt_password(item.pop("password_cipher", ""))
+        result.append(item)
+    return result
+
+
 def list_accounts() -> dict:
     with connect() as db:
         users = db.execute(
-            "SELECT id, username, is_active, "
+            "SELECT id, username, password_cipher, is_active, "
             "to_char(created_at, 'YYYY-MM-DD HH24:MI:SS') AS created_at "
             "FROM users ORDER BY id"
         ).fetchall()
         admins = db.execute(
-            "SELECT id, username, is_active, "
+            "SELECT id, username, password_cipher, is_active, "
             "to_char(created_at, 'YYYY-MM-DD HH24:MI:SS') AS created_at "
             "FROM admins ORDER BY id"
         ).fetchall()
-    return {"users": users, "admins": admins}
+    return {"users": _public_accounts(users), "admins": _public_accounts(admins)}
 
 
 def _target(db, table: str, account_id: int, label: str):
@@ -118,13 +137,49 @@ def set_user_active(user_id: int, active: bool) -> None:
         db.execute("UPDATE users SET is_active = ? WHERE id = ?", (bool(active), user_id))
 
 
-def reset_user_password(user_id: int, password: str) -> None:
+def _update_account(table: str, label: str, account_id: int, username: str | None, password: str | None) -> dict:
+    """同时修改用户名和/或密码，并同步历史上传人名称。"""
+    new_username = validate_username(username) if username is not None else None
+    new_password = validate_password(password) if password is not None else None
+    try:
+        with connect() as db:
+            target = _target(db, table, account_id, label)
+            old_username = target["username"]
+            if new_username is not None and new_username != old_username:
+                db.execute(
+                    f"UPDATE {table} SET username = ? WHERE id = ?",
+                    (new_username, account_id),
+                )
+            if new_password is not None:
+                db.execute(
+                    f"UPDATE {table} SET password_hash = ?, password_cipher = ? WHERE id = ?",
+                    (hash_password(new_password), encrypt_password(new_password), account_id),
+                )
+            if new_username is not None and new_username != old_username:
+                # 上传归属使用用户名文本；改名时同步更新，避免用户失去自己历史批次的删除权。
+                db.execute("UPDATE batches SET uploaded_by = ? WHERE uploaded_by = ?", (new_username, old_username))
+                db.execute("UPDATE quotes SET uploaded_by = ? WHERE uploaded_by = ?", (new_username, old_username))
+                db.execute("UPDATE query_logs SET queried_by = ? WHERE queried_by = ?", (new_username, old_username))
+    except psycopg.errors.UniqueViolation as exc:
+        raise ValueError("该用户名已存在") from exc
+    return {"id": account_id, "username": new_username}
+
+
+def update_user(user_id: int, username: str | None = None, password: str | None = None) -> dict:
+    return _update_account("users", "用户", user_id, username, password)
+
+
+def update_admin(admin_id: int, username: str | None = None, password: str | None = None) -> dict:
+    return _update_account("admins", "管理员", admin_id, username, password)
+
+
+def reset_user_password(user_id: int, password: str = DEFAULT_PASSWORD) -> None:
     password = validate_password(password)
     with connect() as db:
         _target(db, "users", user_id, "用户")
         db.execute(
-            "UPDATE users SET password_hash = ? WHERE id = ?",
-            (hash_password(password), user_id),
+            "UPDATE users SET password_hash = ?, password_cipher = ? WHERE id = ?",
+            (hash_password(password), encrypt_password(password), user_id),
         )
 
 
@@ -144,13 +199,13 @@ def set_admin_active(admin_id: int, active: bool) -> None:
         db.execute("UPDATE admins SET is_active = ? WHERE id = ?", (bool(active), admin_id))
 
 
-def reset_admin_password(admin_id: int, password: str) -> None:
+def reset_admin_password(admin_id: int, password: str = DEFAULT_PASSWORD) -> None:
     password = validate_password(password)
     with connect() as db:
         _target(db, "admins", admin_id, "管理员")
         db.execute(
-            "UPDATE admins SET password_hash = ? WHERE id = ?",
-            (hash_password(password), admin_id),
+            "UPDATE admins SET password_hash = ?, password_cipher = ? WHERE id = ?",
+            (hash_password(password), encrypt_password(password), admin_id),
         )
 
 

@@ -2,7 +2,15 @@
 import unittest
 
 from app.auth import safe_redirect_target
-from app.security import hash_password, validate_password, validate_username, verify_password
+from app.security import (
+    DEFAULT_PASSWORD,
+    decrypt_password,
+    encrypt_password,
+    hash_password,
+    validate_password,
+    validate_username,
+    verify_password,
+)
 
 
 class SecurityTest(unittest.TestCase):
@@ -46,6 +54,13 @@ class SecurityTest(unittest.TestCase):
             validate_password("12345")
         with self.assertRaises(ValueError):
             validate_password("x" * 129)
+
+    def test_admin_view_password_is_encrypted_and_reversible(self):
+        token = encrypt_password(DEFAULT_PASSWORD)
+        self.assertNotIn(DEFAULT_PASSWORD, token)
+        self.assertEqual(decrypt_password(token), DEFAULT_PASSWORD)
+        self.assertEqual(decrypt_password(""), "")
+        self.assertEqual(decrypt_password("not-a-token"), "")
 
 
 if __name__ == "__main__":

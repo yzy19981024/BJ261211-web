@@ -1,7 +1,8 @@
-"""密码哈希、用户名/密码校验。
+"""密码哈希、校验以及管理员查看密码所需的加密存储。
 
-密码使用标准库 hashlib.scrypt 加盐哈希，数据库中只保存哈希串，绝不保存明文。
-哈希串格式：scrypt$n$r$p$<base64 salt>$<base64 digest>
+登录校验仍使用 scrypt 哈希；另外保存一份 Fernet 对称加密的密码，供管理员
+后台查看/修改。加密密钥来自 CREDENTIAL_KEY（缺失时回退 SESSION_SECRET），
+因此生产环境必须长期保存该密钥，否则旧密码无法解密。
 """
 from __future__ import annotations
 
@@ -10,10 +11,15 @@ import hashlib
 import hmac
 import os
 
+from cryptography.fernet import Fernet, InvalidToken
+
+from app.config import CREDENTIAL_KEY, SESSION_SECRET
+
 SCRYPT_N = 2 ** 14
 SCRYPT_R = 8
 SCRYPT_P = 1
 SCRYPT_DKLEN = 32
+DEFAULT_PASSWORD = "123456"
 
 
 def _b64(raw: bytes) -> str:
@@ -53,6 +59,30 @@ def verify_password(password: str, stored: str) -> bool:
         return hmac.compare_digest(actual, expected)
     except (ValueError, TypeError, MemoryError):
         return False
+
+
+def _credential_fernet() -> Fernet:
+    """由长期密钥派生 Fernet 密钥；密钥变化会导致旧密文不可解密。"""
+    material = CREDENTIAL_KEY or SESSION_SECRET or "bj261211-local-credential-key"
+    key = base64.urlsafe_b64encode(hashlib.sha256(material.encode("utf-8")).digest())
+    return Fernet(key)
+
+
+def encrypt_password(password: str) -> str:
+    """加密一份密码供管理员查看；登录仍校验 scrypt 哈希。"""
+    if not isinstance(password, str) or not password:
+        raise ValueError("密码不能为空")
+    return _credential_fernet().encrypt(password.encode("utf-8")).decode("ascii")
+
+
+def decrypt_password(token: str) -> str:
+    """解密管理员可见密码；空值、旧账号或密钥不匹配时返回空串。"""
+    if not isinstance(token, str) or not token:
+        return ""
+    try:
+        return _credential_fernet().decrypt(token.encode("ascii")).decode("utf-8")
+    except (InvalidToken, ValueError, TypeError):
+        return ""
 
 
 def validate_username(raw: str) -> str:

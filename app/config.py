@@ -20,5 +20,8 @@ MAX_UPLOAD_MB = 30
 # 数据库和会话密钥都从环境变量读取；这里只保留字符串，具体校验在使用处完成，
 # 避免单元测试在未配置数据库时导入模块就失败。
 SESSION_SECRET = os.environ.get("SESSION_SECRET", "").strip()
+# 管理员查看/修改密码需要一个可逆密钥。优先使用独立 CREDENTIAL_KEY；
+# 本地或旧部署未设置时回退到 SESSION_SECRET，生产建议显式配置并长期保存。
+CREDENTIAL_KEY = os.environ.get("CREDENTIAL_KEY", "").strip()
 SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "").lower() in ("1", "true", "yes", "on")
 APP_TIMEZONE = os.environ.get("APP_TIMEZONE", "Asia/Shanghai").strip() or "Asia/Shanghai"

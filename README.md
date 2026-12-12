@@ -19,7 +19,7 @@
 
 ### 管理员（独立 `/admin`）
 
-- 账号管理：用户/管理员列表、禁用/启用、重置密码、删除；始终保留至少一个可用管理员。
+- 账号管理：用户/管理员列表、查看用户名和密码、修改用户名/密码、禁用/启用、删除；重置密码固定为 `123456`；始终保留至少一个可用管理员。
 - 数据库管理：原数据库表格、筛选、新增/修改/删除、批量删除、导出、来源批次、
   备份/恢复/删除、列显示选择（localStorage 保存，可隐藏/显示上传人和上传时间）。
 - 数据分析：查询日志汇总、总查询次数/查询人数/无结果次数/无结果率、服务端筛选/
@@ -32,7 +32,8 @@
 - PostgreSQL 访问使用 `psycopg` 3；旧业务 SQL 的 `?` 占位符由 `app/database.py`
   的薄包装转换为 `%s`，所有值仍然参数化绑定。
 - 表：`batches`、`app_meta`、`quotes`、`users`、`admins`、`query_logs`。
-- 密码使用标准库 `hashlib.scrypt` 加盐哈希，数据库不保存明文。
+- 密码使用标准库 `hashlib.scrypt` 加盐哈希用于登录；另用 `CREDENTIAL_KEY` 派生的
+  Fernet 密钥加密保存一份密码，仅管理员后台可解密查看。`CREDENTIAL_KEY` 变更后旧密码无法解密。
 - 普通用户与管理员使用同一签名 Cookie 内**独立的 session 键**，登录/退出互不影响。
 - 备份/恢复使用 `pg_dump` / `pg_restore` 自定义格式（`.dump`）。
 
@@ -50,6 +51,7 @@
 ```bash
 export DATABASE_URL='postgresql://quote_user:your-password@127.0.0.1:5432/bj261211'
 export SESSION_SECRET='请替换为足够长的随机字符串'
+export CREDENTIAL_KEY='请设置并长期保存的独立随机字符串'
 export ADMIN_USERNAME='admin'
 export ADMIN_PASSWORD='请设置强密码'
 ```
@@ -63,6 +65,7 @@ export ADMIN_PASSWORD='请设置强密码'
 | `PG_DUMP_BIN` | PATH 中的 `pg_dump` | 显式指定 pg_dump 路径 |
 | `PG_RESTORE_BIN` | PATH 中的 `pg_restore` | 显式指定 pg_restore 路径 |
 | `SESSION_COOKIE_SECURE` | 关闭 | 生产 HTTPS 环境建议设为 `1`，Cookie 仅 HTTPS 发送 |
+| `CREDENTIAL_KEY` | 回退 `SESSION_SECRET` | 管理员查看密码的加密密钥；生产必须固定保存 |
 
 `SESSION_SECRET` 缺失时会打印警告并使用进程内临时密钥：本地可启动，但重启后
 会话全部失效，生产环境必须显式设置固定随机密钥。
