@@ -165,6 +165,8 @@ def update_settings(payload):
     settings = load_settings()
     for area in AREAS:
         cfg = payload.get(area, {}) if isinstance(payload, dict) else {}
+        if not isinstance(cfg, dict):
+            cfg = {}
         color = str(cfg.get("color", settings[area]["color"]))
         if COLOR_RE.fullmatch(color):
             settings[area]["color"] = color
