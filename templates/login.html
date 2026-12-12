@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>登录 · 一方报价管理系统</title>
 <link id="appIcon" rel="icon" href="data:,">
-<link rel="stylesheet" href="/static/style.css?v=20261212-3">
+<link rel="stylesheet" href="/static/style.css?v=20261212-4">
 </head>
 <body class="auth-body">
 <div id="pageMedia" class="page-media" aria-hidden="true"></div>
@@ -13,6 +13,7 @@
     <h1>一方报价管理系统</h1>
     <p class="muted">请登录后使用报价查询、Excel 上传和报价单功能。</p>
     {% if error %}<div class="form-error">{{ error }}</div>{% endif %}
+    {% if notice %}<div class="form-notice">{{ notice }}</div>{% endif %}
     <form method="post" action="/login" class="auth-form">
       <input type="hidden" name="next" value="{{ next or '/' }}">
       <label>用户名<input name="username" value="{{ username or '' }}" autocomplete="username" required autofocus></label>
@@ -25,6 +26,6 @@
     </div>
   </div>
 </main>
-<script src="/static/theme.js?v=20261212-3"></script>
+<script src="/static/theme.js?v=20261212-4"></script>
 </body>
 </html>

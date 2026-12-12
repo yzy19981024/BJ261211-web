@@ -62,6 +62,24 @@ def set_user_active(user_id: int, payload: ActivePayload):
     return {"ok": True}
 
 
+@router.post("/users/{user_id}/approve")
+def approve_user(user_id: int):
+    try:
+        accounts.approve_user(user_id)
+    except Exception as exc:
+        _handle(exc)
+    return {"ok": True}
+
+
+@router.post("/users/{user_id}/reject")
+def reject_user(user_id: int):
+    try:
+        accounts.reject_user(user_id)
+    except Exception as exc:
+        _handle(exc)
+    return {"ok": True}
+
+
 @router.post("/users/{user_id}/password")
 def reset_user_password(user_id: int, payload: PasswordPayload):
     try:

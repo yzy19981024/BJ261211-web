@@ -11,20 +11,21 @@ from app.templating import templates
 router = APIRouter(tags=["认证"])
 
 
-def _login_page(request: Request, *, error: str = "", username: str = "", next_url: str = "", status_code: int = 200):
+def _login_page(request: Request, *, error: str = "", username: str = "", next_url: str = "", notice: str = "", status_code: int = 200):
     return templates.TemplateResponse(
         request=request,
         name="login.html",
-        context={"error": error, "username": username, "next": next_url},
+        context={"error": error, "username": username, "next": next_url, "notice": notice},
         status_code=status_code,
     )
 
 
 @router.get("/login", response_class=HTMLResponse)
-def login_page(request: Request, next: str = ""):
+def login_page(request: Request, next: str = "", registered: int = 0):
     if get_current_user(request):
         return RedirectResponse("/", status_code=303)
-    return _login_page(request, next_url=safe_redirect_target(next, "/"))
+    notice = "注册申请已提交，请等待管理员审核通过后再登录。" if registered else ""
+    return _login_page(request, next_url=safe_redirect_target(next, "/"), notice=notice)
 
 
 @router.post("/login")
@@ -37,9 +38,15 @@ def login_submit(
     user = accounts.authenticate_user(username, password)
     target = safe_redirect_target(next, "/")
     if not user:
+        reason = accounts.user_login_block_reason(username)
+        error = {
+            "pending": "注册申请正在等待管理员审核，通过后即可登录。",
+            "rejected": "注册申请未通过审核，请联系管理员。",
+            "inactive": "账号已被禁用，请联系管理员。",
+        }.get(reason, "用户名或密码错误，或账号已被禁用。")
         return _login_page(
             request,
-            error="用户名或密码错误，或账号已被禁用。",
+            error=error,
             username=username.strip(),
             next_url=target,
             status_code=400,
@@ -82,9 +89,9 @@ def register_submit(
             context={"error": str(exc), "username": username},
             status_code=400,
         )
-    request.session["user_id"] = user["id"]
-    request.session["username"] = user["username"]
-    return RedirectResponse("/", status_code=303)
+    request.session.pop("user_id", None)
+    request.session.pop("username", None)
+    return RedirectResponse("/login?registered=1", status_code=303)
 
 
 @router.get("/logout")

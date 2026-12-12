@@ -20,10 +20,11 @@ from app.security import (
 )
 
 
-def _find_by_username(db, table: str, username: str):
+def _find_by_username(db, table: str, username: str, with_approval: bool = False):
     # 表名只来自本模块内部常量，不接受外部输入。
+    extra = ", approval_status" if with_approval else ""
     return db.execute(
-        f"SELECT id, username, password_hash, is_active FROM {table} "
+        f"SELECT id, username, password_hash, is_active{extra} FROM {table} "
         "WHERE lower(username) = lower(?)",
         (username,),
     ).fetchone()
@@ -34,12 +35,33 @@ def authenticate_user(username: str, password: str) -> dict | None:
     if not username or not password or len(username) > 50 or len(password) > 256:
         return None
     with connect() as db:
-        row = _find_by_username(db, "users", username)
-        if not row or not row["is_active"]:
+        row = _find_by_username(db, "users", username, with_approval=True)
+        if not row or not row["is_active"] or row["approval_status"] != "approved":
             return None
         if not verify_password(password, row["password_hash"]):
             return None
         return {"id": row["id"], "username": row["username"]}
+
+
+def user_login_block_reason(username: str) -> str | None:
+    """登录失败后的账号状态提示；不用于密码校验。"""
+    username = (username or "").strip()
+    if not username:
+        return None
+    with connect() as db:
+        row = db.execute(
+            "SELECT is_active, approval_status FROM users WHERE lower(username) = lower(?)",
+            (username,),
+        ).fetchone()
+    if not row:
+        return None
+    if row["approval_status"] == "pending":
+        return "pending"
+    if row["approval_status"] == "rejected":
+        return "rejected"
+    if not row["is_active"]:
+        return "inactive"
+    return None
 
 
 def authenticate_admin(username: str, password: str) -> dict | None:
@@ -61,8 +83,8 @@ def create_user(username: str, password: str) -> dict:
     try:
         with connect() as db:
             row = db.execute(
-                "INSERT INTO users(username, password_hash, password_cipher, is_active) "
-                "VALUES(?, ?, ?, TRUE) RETURNING id, username",
+                "INSERT INTO users(username, password_hash, password_cipher, is_active, approval_status) "
+                "VALUES(?, ?, ?, TRUE, 'pending') RETURNING id, username, approval_status",
                 (username, hash_password(password), encrypt_password(password)),
             ).fetchone()
             return row
@@ -112,9 +134,13 @@ def list_accounts(
         clauses.append("username ILIKE ?")
         params.append(f"%{keyword}%")
     if status_filter == "active":
-        clauses.append("is_active = TRUE")
+        clauses.append("is_active = TRUE AND approval_status = 'approved'")
     elif status_filter == "inactive":
         clauses.append("is_active = FALSE")
+    elif status_filter == "pending":
+        clauses.append("approval_status = 'pending'")
+    elif status_filter == "rejected":
+        clauses.append("approval_status = 'rejected'")
     where_sql = ("WHERE " + " AND ".join(clauses)) if clauses else ""
     with connect() as db:
         total_row = db.execute(
@@ -126,7 +152,7 @@ def list_accounts(
         page = min(page, pages)
         offset = (page - 1) * page_size
         users = db.execute(
-            f"SELECT id, username, password_cipher, is_active, "
+            f"SELECT id, username, password_cipher, is_active, approval_status, "
             f"to_char(created_at, 'YYYY-MM-DD HH24:MI:SS') AS created_at "
             f"FROM users {where_sql} ORDER BY id LIMIT ? OFFSET ?",
             tuple(params + [page_size, offset]),
@@ -147,8 +173,9 @@ def list_accounts(
 
 
 def _target(db, table: str, account_id: int, label: str):
+    extra = ", approval_status" if table == "users" else ""
     row = db.execute(
-        f"SELECT id, username, is_active FROM {table} WHERE id = ? FOR UPDATE",
+        f"SELECT id, username, is_active{extra} FROM {table} WHERE id = ? FOR UPDATE",
         (account_id,),
     ).fetchone()
     if not row:
@@ -169,8 +196,28 @@ def _admin_guard(db, target: dict, *, deleting: bool) -> None:
 
 def set_user_active(user_id: int, active: bool) -> None:
     with connect() as db:
-        _target(db, "users", user_id, "用户")
+        target = _target(db, "users", user_id, "用户")
+        if active and target.get("approval_status") != "approved":
+            raise ValueError("该用户尚未通过审核，请先通过审核")
         db.execute("UPDATE users SET is_active = ? WHERE id = ?", (bool(active), user_id))
+
+
+def approve_user(user_id: int) -> None:
+    with connect() as db:
+        _target(db, "users", user_id, "用户")
+        db.execute(
+            "UPDATE users SET approval_status = 'approved', is_active = TRUE WHERE id = ?",
+            (user_id,),
+        )
+
+
+def reject_user(user_id: int) -> None:
+    with connect() as db:
+        _target(db, "users", user_id, "用户")
+        db.execute(
+            "UPDATE users SET approval_status = 'rejected', is_active = FALSE WHERE id = ?",
+            (user_id,),
+        )
 
 
 def _update_account(table: str, label: str, account_id: int, username: str | None, password: str | None) -> dict:

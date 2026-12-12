@@ -61,20 +61,34 @@ function accountName(kind, id) {
 }
 function accountRows(rows, kind) {
   if (!rows.length) return `<tr><td colspan="6" class="muted">暂无账号</td></tr>`;
-  return rows.map(a => `
+  return rows.map(a => {
+    const approval = a.approval_status || 'approved';
+    const statusHtml = approval === 'pending'
+      ? '<span class="status-pending">待审核</span>'
+      : approval === 'rejected'
+        ? '<span class="status-rejected">已拒绝</span>'
+        : a.is_active ? '<span class="status-on">启用</span>' : '<span class="status-off">已禁用</span>';
+    let actions = `<button class="small" data-account-action="save" data-account-kind="${kind}" data-account-id="${a.id}">保存</button>`;
+    if (kind === 'users' && approval === 'pending') {
+      actions += `<button class="small" data-account-action="approve" data-account-kind="${kind}" data-account-id="${a.id}">通过</button>`;
+      actions += `<button class="small danger" data-account-action="reject" data-account-kind="${kind}" data-account-id="${a.id}">拒绝</button>`;
+    } else if (kind === 'users' && approval === 'rejected') {
+      actions += `<button class="small" data-account-action="approve" data-account-kind="${kind}" data-account-id="${a.id}">通过</button>`;
+    } else {
+      actions += `<button class="small ${a.is_active ? 'secondary' : ''}" data-account-action="toggle" data-account-kind="${kind}" data-account-id="${a.id}" data-account-active="${a.is_active ? 'false' : 'true'}">${a.is_active ? '禁用' : '启用'}</button>`;
+    }
+    actions += `<button class="small secondary" data-account-action="reset" data-account-kind="${kind}" data-account-id="${a.id}">重置为123456</button>`;
+    actions += `<button class="small danger" data-account-action="delete" data-account-kind="${kind}" data-account-id="${a.id}">删除</button>`;
+    return `
     <tr class="${a.is_active ? '' : 'disabled-row'}">
       <td>${a.id}</td>
       <td><input id="acc-user-${kind}-${a.id}" class="account-input" value="${esc(a.username)}" autocomplete="off"></td>
       <td><input id="acc-pass-${kind}-${a.id}" class="account-input" value="${esc(a.password || '')}" placeholder="${a.password ? '' : '未记录，请重置'}" autocomplete="off"></td>
-      <td>${a.is_active ? '<span class="status-on">启用</span>' : '<span class="status-off">已禁用</span>'}</td>
+      <td>${statusHtml}</td>
       <td>${esc(a.created_at)}</td>
-      <td>
-        <button class="small" data-account-action="save" data-account-kind="${kind}" data-account-id="${a.id}">保存</button>
-        <button class="small ${a.is_active ? 'secondary' : ''}" data-account-action="toggle" data-account-kind="${kind}" data-account-id="${a.id}" data-account-active="${a.is_active ? 'false' : 'true'}">${a.is_active ? '禁用' : '启用'}</button>
-        <button class="small secondary" data-account-action="reset" data-account-kind="${kind}" data-account-id="${a.id}">重置为123456</button>
-        <button class="small danger" data-account-action="delete" data-account-kind="${kind}" data-account-id="${a.id}">删除</button>
-      </td>
-    </tr>`).join('');
+      <td>${actions}</td>
+    </tr>`;
+  }).join('');
 }
 function renderUserPager() {
   const pager = $('#userPager');
@@ -141,6 +155,22 @@ window.toggleAccount = async (kind, id, active) => {
     toast(active ? '账号已启用' : '账号已禁用');
   } catch (e) { toast(e.message, true); }
 };
+window.approveAccount = async (kind, id) => {
+  try {
+    await api(`/api/admin/${kind}/${id}/approve`, { method: 'POST' });
+    await loadAccounts(userPage);
+    toast('注册申请已通过');
+  } catch (e) { toast(e.message, true); }
+};
+window.rejectAccount = async (kind, id) => {
+  const name = accountName(kind, id);
+  if (!confirm(`确定拒绝「${name}」的注册申请？`)) return;
+  try {
+    await api(`/api/admin/${kind}/${id}/reject`, { method: 'POST' });
+    await loadAccounts(userPage);
+    toast('注册申请已拒绝');
+  } catch (e) { toast(e.message, true); }
+};
 window.resetAccountPassword = async (kind, id) => {
   const name = accountName(kind, id);
   if (!confirm(`确定把「${name}」的密码重置为 123456？`)) return;
@@ -172,6 +202,8 @@ document.addEventListener('click', event => {
   const action = button.dataset.accountAction;
   if (action === 'save') saveAccount(kind, id);
   if (action === 'toggle') toggleAccount(kind, id, button.dataset.accountActive === 'true');
+  if (action === 'approve') approveAccount(kind, id);
+  if (action === 'reject') rejectAccount(kind, id);
   if (action === 'reset') resetAccountPassword(kind, id);
   if (action === 'delete') deleteAccount(kind, id);
 });

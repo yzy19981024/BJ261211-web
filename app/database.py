@@ -174,6 +174,7 @@ SCHEMA_STATEMENTS = [
         username TEXT NOT NULL,
         password_hash TEXT NOT NULL,
         password_cipher TEXT NOT NULL DEFAULT '',
+        approval_status TEXT NOT NULL DEFAULT 'approved',
         is_active BOOLEAN NOT NULL DEFAULT TRUE,
         created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     )
@@ -220,6 +221,7 @@ INDEX_STATEMENTS = [
 MIGRATION_STATEMENTS = [
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS password_cipher TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE admins ADD COLUMN IF NOT EXISTS password_cipher TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS approval_status TEXT NOT NULL DEFAULT 'approved'",
 ]
 
 
