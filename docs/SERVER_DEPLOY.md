@@ -1,5 +1,9 @@
 # 网页版服务器部署说明（PostgreSQL + 账号登录）
 
+> 已在 Ubuntu 20.04.6、PostgreSQL 12.22、1 vCPU / 1GB 内存 / 2GB swap 上实际部署验证。
+> 若云厂商 NAT 只映射 SSH 端口，80/443 默认不可从公网访问，需要先在控制台添加端口映射；
+> 未加 HTTPS 前建议使用 SSH 隧道，不要直接公开 HTTP 登录。
+
 ## 1. 推荐的服务器
 
 适合小团队/内部使用的起步配置：
@@ -35,6 +39,20 @@ sudo apt install -y postgresql postgresql-client
 ```
 
 `pg_dump` / `pg_restore` 由 `postgresql-client` 提供，管理员后台的备份恢复依赖它们。
+
+Ubuntu 20.04 默认没有 Python 3.11，且 deadsnakes 当前可能不再提供 focal 包。
+本次实际部署使用 `uv` 下载独立 Python 3.11，避免在 1GB 内存上源码编译：
+
+```bash
+export UV_INSTALL_DIR=/opt/uv
+export UV_PYTHON_INSTALL_DIR=/opt/uv-python
+curl -LsSf https://astral.sh/uv/install.sh | sh
+/opt/uv/uv python install 3.11
+/opt/uv/uv python find 3.11   # 记下输出路径，下面用它创建 venv
+```
+
+若服务器无法访问 GitHub，可先在本地打包源码，再 `scp` 到服务器解压；服务器不需要
+保留 `.git` 也能运行。
 
 创建运行用户和数据目录：
 

@@ -39,7 +39,7 @@
 ## 环境要求
 
 - Python 3.11 或 3.12
-- PostgreSQL 14+（生产）
+- PostgreSQL 12+（生产；已在 12.22 验证，推荐 14+）
 - PostgreSQL 客户端工具 `pg_dump`、`pg_restore`（备份/恢复功能需要）
 - 依赖见 `requirements.txt`（生产依赖不包含 `pgserver`）
 
