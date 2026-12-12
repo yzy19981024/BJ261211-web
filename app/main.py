@@ -40,6 +40,15 @@ app.add_middleware(
     https_only=SESSION_COOKIE_SECURE,
 )
 
+
+@app.middleware("http")
+async def no_cache_html(request: Request, call_next):
+    """HTML 页面不允许浏览器缓存，确保部署后普通刷新即可拿到新脚本版本。"""
+    response = await call_next(request)
+    if response.headers.get("content-type", "").startswith("text/html"):
+        response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
+
 # 前端静态文件和模板位于源码目录/打包资源目录，不放入用户数据目录。
 app.mount("/static", StaticFiles(directory=str(APP_DIR / "static")), name="static")
 
