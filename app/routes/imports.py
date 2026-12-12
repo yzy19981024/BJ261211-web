@@ -46,16 +46,31 @@ async def _handle_upload(file: UploadFile, actor: dict) -> dict:
         rows = parse_excel(content)
     except Exception as exc:
         raise HTTPException(400, str(exc))
+    if not rows:
+        raise HTTPException(400, 'Excel 没有可导入的报价数据')
     with connect() as db:
-        old = db.execute('SELECT id FROM batches WHERE file_hash=?', (digest,)).fetchone()
-        if old:
-            return {'duplicate': True, 'batch_id': old['id'], 'inserted': 0}
-        # 唯一索引兜底并发上传同一文件：冲突时不插入，返回已有批次。
-        batch = db.execute(
-            'INSERT INTO batches(filename,file_hash,row_count,upload_visible,uploaded_by) '
-            'VALUES(?,?,?,1,?) ON CONFLICT (file_hash) DO NOTHING RETURNING id, uploaded_at',
-            (file.filename or '未命名.xlsx', digest, len(rows), actor['username']),
+        # 锁住同哈希批次：有数据才视为重复；已隐藏/已清空的旧批次允许复用重新导入。
+        old = db.execute(
+            'SELECT id, row_count, (SELECT COUNT(*) FROM quotes q WHERE q.batch_id=batches.id) AS actual_count '
+            'FROM batches WHERE file_hash=? FOR UPDATE',
+            (digest,),
         ).fetchone()
+        if old and old['actual_count'] > 0:
+            return {'duplicate': True, 'batch_id': old['id'], 'inserted': 0}
+        if old:
+            batch = db.execute(
+                'UPDATE batches SET filename=?, row_count=?, upload_visible=1, uploaded_by=?, '
+                'uploaded_at=now(), data_purged_at=NULL, deleted_at=NULL, active=1 '
+                'WHERE id=? RETURNING id, uploaded_at',
+                (file.filename or '未命名.xlsx', len(rows), actor['username'], old['id']),
+            ).fetchone()
+        else:
+            # 唯一索引兜底并发上传同一文件：冲突时不插入，返回已有批次。
+            batch = db.execute(
+                'INSERT INTO batches(filename,file_hash,row_count,upload_visible,uploaded_by) '
+                'VALUES(?,?,?,1,?) ON CONFLICT (file_hash) DO NOTHING RETURNING id, uploaded_at',
+                (file.filename or '未命名.xlsx', digest, len(rows), actor['username']),
+            ).fetchone()
         if not batch:
             old = db.execute('SELECT id FROM batches WHERE file_hash=?', (digest,)).fetchone()
             return {'duplicate': True, 'batch_id': old['id'] if old else None, 'inserted': 0}
